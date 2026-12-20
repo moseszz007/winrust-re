@@ -2,6 +2,7 @@
 //! a pane that ends or is closed leaving the other.
 use std::path::Path;
 
+use winrust_common::{t, tf};
 use winrust_ui::core::App;
 use winrust_ui::frame::{Button, Cx, Mods};
 use winrust_ui::gfx::Rect;
@@ -34,7 +35,7 @@ fn a_split_opens_the_same_shell_where_the_pane_is_and_takes_the_keys() {
     assert_eq!((tab.panes.len(), tab.focus), (2, 1));
     assert_eq!(tab.panes[1].profile.short, tab.panes[0].profile.short);
     assert_eq!(w.fake.made.lock().unwrap()[1].cwd.as_deref(), Some(Path::new(REPO)), "where the first pane's shell is");
-    assert_eq!(tab.title(&w.t.home), "WinRust \u{b7} 2 panes");
+    assert_eq!(tab.title(&w.t.home), tf!("{} \u{b7} {} панели", "{} \u{b7} {} panes", ja: "{} \u{b7} {} ペイン", pt: "{} \u{b7} {} painéis", zh: "{} \u{b7} {} 个窗格", "WinRust", 2));
     let (left, right) = (tab.panes[0].size, tab.panes[1].size);
     assert!(right.0 < left.0 && right.0 > 40, "the new console is made for half the window: {right:?}");
 }
@@ -44,7 +45,7 @@ fn a_tab_holds_two_panes_for_now() {
     let mut w = two();
     let mut cx = Cx::default();
     w.t.run(Action::Split, &mut cx);
-    assert_eq!(toasts(&cx), ["Two panes per tab for now"]);
+    assert_eq!(toasts(&cx), [t!("Пока что две панели на вкладку", "Two panes per tab for now", ja: "当面は 1 タブに 2 ペインまでです", pt: "Por enquanto, dois painéis por aba", zh: "目前每个标签页最多两个窗格")]);
     assert_eq!((w.t.tabs[0].panes.len(), w.fake.count()), (2, 2));
 }
 

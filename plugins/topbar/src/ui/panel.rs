@@ -92,6 +92,12 @@ pub enum Id {
     Ring,
     /// The emoji and symbol picker (Win+. and Win+;).
     Emoji,
+    /// The per-application volume mixer.
+    Mixer,
+    /// The weather: current conditions and the five-day forecast.
+    Weather,
+    /// The battery levels of wireless devices (mouse, keyboard, headset).
+    Wireless,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

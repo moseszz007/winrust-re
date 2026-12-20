@@ -46,7 +46,9 @@ unsafe fn click(h: i32, left: bool, mid: bool) {
         LANG => next_lang(BAR.load(Relaxed) as HWND, false),
         WIFI_I if left => quick_toggle(h),
         WIFI_I => wifi_toggle(), // right click: the network list
-        VOL_I | BAT_I => quick_toggle(h),
+        VOL_I => quick_toggle(h), // a right click on the volume opens the same quick settings
+        BAT_I if left => quick_toggle(h),
+        BAT_I => wireless_toggle(), // right click: wireless devices' battery levels
         REC_I if left => snip::stop_rec(),
         ALARM_I if left => alarms_live::toggle_panel(),
         CLOCK if left => cal_toggle(),

@@ -3,6 +3,7 @@
 //! key that is not Ctrl+C is the program's (the pane then shows the live grid, see `Pane::live`).
 use std::sync::Arc;
 
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Cx, Mods};
 use winrust_ui::gfx::Rect;
 use winrust_ui::widgets::overlay::MenuItem;
@@ -17,11 +18,13 @@ use super::input::{self, key_bytes};
 use super::model::{BeClip, OnDisk, TAG_BLOCK, Terminal, clean};
 
 /// The block menu's rows, in the order of `Terminal::block_command`.
-pub(super) const MENU: [(&str, &str); 3] = [
-    ("Copy command", "M9 9h11v11H9zM5 15V4h11"),
-    ("Copy output", "M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4"),
-    ("Run again", "M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"),
-];
+pub(super) fn menu() -> [(&'static str, &'static str); 3] {
+    [
+        (t!("Копировать команду", "Copy command", ja: "コマンドをコピー", pt: "Copiar comando", zh: "复制命令"), "M9 9h11v11H9zM5 15V4h11"),
+        (t!("Копировать вывод", "Copy output", ja: "出力をコピー", pt: "Copiar saída", zh: "复制输出"), "M8 4h8v3H8zM6 6H5v15h14V6h-1M9 12h6M9 16h4"),
+        (t!("Запустить снова", "Run again", ja: "再実行", pt: "Executar novamente", zh: "再次运行"), "M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"),
+    ]
+}
 
 impl Terminal {
     /// The current pane shows the live grid and takes the keys for the program (or there is no pane).
@@ -209,14 +212,14 @@ impl Terminal {
                         t.composer.set(&s);
                     }
                 }
-                None => cx.toast("Nothing to complete", None),
+                None => cx.toast(t!("Нечего дополнять", "Nothing to complete", ja: "補完するものがありません", pt: "Nada para completar", zh: "没有可补全的内容"), None),
             }
             return;
         }
         let items = self.completions();
         let Some(t) = self.tab_mut() else { return };
         match items.len() {
-            0 => cx.toast("Nothing to complete", None),
+            0 => cx.toast(t!("Нечего дополнять", "Nothing to complete", ja: "補完するものがありません", pt: "Nada para completar", zh: "没有可补全的内容"), None),
             1 => t.composer.set(&items[0].value),
             _ => {
                 // what all the rows begin with is filled in at once, as a shell does, and the popup lists the rest
@@ -280,7 +283,7 @@ impl Terminal {
         let sel = t.composer.tf.selected_text().to_owned();
         if !sel.is_empty() {
             self.be.set_clipboard(&sel);
-            cx.toast("Copied", None);
+            cx.toast(t!("Скопировано", "Copied", ja: "コピーしました", pt: "Copiado", zh: "已复制"), None);
             return true;
         }
         match t.flow.sel {
@@ -393,14 +396,14 @@ impl Terminal {
                 let cmd = self.command_of(key);
                 if let Some(c) = cmd {
                     self.be.set_clipboard(&c);
-                    cx.toast("Command copied", None);
+                    cx.toast(t!("Команда скопирована", "Command copied", ja: "コマンドをコピーしました", pt: "Comando copiado", zh: "命令已复制"), None);
                 }
             }
             1 => {
                 if let Some(text) = self.output_of(key) {
                     let n = text.lines().count();
                     self.be.set_clipboard(&text);
-                    cx.toast(format!("Output copied \u{b7} {n} lines"), None);
+                    cx.toast(tf!("Вывод скопирован \u{b7} {} строк", "Output copied \u{b7} {} lines", ja: "出力をコピーしました \u{b7} {} 行", pt: "Saída copiada \u{b7} {} linhas", zh: "输出已复制 \u{b7} {} 行", n), None);
                 }
             }
             _ => self.run_again(key, cx),
@@ -418,7 +421,7 @@ impl Terminal {
         if self.tab().is_some_and(|t| t.ready()) {
             self.submit(&cmd, cx);
         } else {
-            cx.toast("Wait for the running command to finish", None);
+            cx.toast(t!("Дождитесь завершения выполняющейся команды", "Wait for the running command to finish", ja: "実行中のコマンドが終了するまでお待ちください", pt: "Aguarde o comando em execução terminar", zh: "请等待正在运行的命令完成"), None);
         }
     }
 
@@ -439,10 +442,15 @@ impl Terminal {
         if let Some(t) = self.tab_mut() {
             t.flow.sel = Some(key);
         }
-        let mut items: Vec<MenuItem> = MENU.iter().map(|(label, icon)| MenuItem::new(*label).icon(icon)).collect();
+        let mut items: Vec<MenuItem> = menu().into_iter().map(|(label, icon)| MenuItem::new(label).icon(icon)).collect();
         if row.collapsible() {
             items.push(MenuItem::sep());
-            items.push(MenuItem::new(if hidden > 0 { format!("Show {hidden} more lines") } else { "Show less".to_owned() }).icon("M6 9l6 6 6-6"));
+            let label = if hidden > 0 {
+                tf!("Показать ещё {} строк", "Show {} more lines", ja: "残り {} 行を表示", pt: "Mostrar mais {} linhas", zh: "显示其余 {} 行", hidden)
+            } else {
+                t!("Свернуть", "Show less", ja: "折りたたむ", pt: "Mostrar menos", zh: "收起").to_owned()
+            };
+            items.push(MenuItem::new(label).icon("M6 9l6 6 6-6"));
         }
         self.menu_key = Some(key);
         cx.menu(TAG_BLOCK, items, at);

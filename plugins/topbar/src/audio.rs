@@ -8,14 +8,15 @@ use windows::{
     Win32::{
         Foundation::PROPERTYKEY,
         Media::Audio::{
-            DEVICE_STATE_ACTIVE, EDataFlow, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eCommunications, eConsole, eMultimedia, eRender,
+            AudioSessionStateExpired, DEVICE_STATE_ACTIVE, EDataFlow, IAudioSessionControl2, IAudioSessionManager2, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+            eCapture, eCommunications, eConsole, eMultimedia, eRender,
         },
         System::Com::{
             CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ,
             StructuredStorage::{PropVariantToStringAlloc, PropVariantToUInt32WithDefault},
         },
     },
-    core::{GUID, HRESULT, PCWSTR},
+    core::{GUID, HRESULT, Interface, PCWSTR},
 };
 
 use crate::ui::quick_popup::{Audio, Device, Kind};
@@ -156,6 +157,115 @@ fn devices(e: &IMMDeviceEnumerator, capture: bool) -> Vec<Device> {
 /// The active playback and recording devices, the default of each flagged.
 pub(crate) fn read() -> Audio {
     enumerator().map(|e| Audio { outputs: devices(&e, false), inputs: devices(&e, true) }).unwrap_or_default()
+}
+
+/// One application on the default output. Several WASAPI sessions of the same process are one row.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AppSession {
+    pub pid: u32,
+    pub exe: String,
+    pub name: String,
+    /// 0..1.
+    pub volume: f32,
+    pub muted: bool,
+}
+
+thread_local! {
+    /// The controls of the last [`sessions`] call, by process, for [`set_app_volume`] and [`set_app_mute`].
+    static SESS: std::cell::RefCell<Vec<(u32, ISimpleAudioVolume)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The full path of a process, "" when it cannot be opened.
+fn process_exe(pid: u32) -> String {
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    // SAFETY: the handle is closed here; the buffer is ours and its length is given in UTF-16 units.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return String::new();
+        }
+        let mut buf = vec![0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
+        CloseHandle(h);
+        if ok == 0 { String::new() } else { String::from_utf16_lossy(&buf[..len as usize]) }
+    }
+}
+
+/// The row name of a process: its exe's file stem, or "PID 1234" when the path is not known.
+pub(crate) fn app_name(exe: &str, pid: u32) -> String {
+    std::path::Path::new(exe).file_stem().map(|s| s.to_string_lossy().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("PID {pid}"))
+}
+
+/// Active sessions of the default output, one row per process, sorted by name. Also refreshes the per-process controls used
+/// by [`set_app_volume`] and [`set_app_mute`].
+pub(crate) fn sessions() -> Vec<AppSession> {
+    let mut out: std::collections::HashMap<u32, AppSession> = std::collections::HashMap::new();
+    let mut cache: Vec<(u32, ISimpleAudioVolume)> = Vec::new();
+    // SAFETY: COM is up on the bar's thread; the interfaces live in the locals and the cache.
+    unsafe {
+        if let Some(e) = enumerator()
+            && let Ok(dev) = e.GetDefaultAudioEndpoint(eRender, eConsole)
+            && let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)
+            && let Ok(list) = mgr.GetSessionEnumerator()
+            && let Ok(n) = list.GetCount()
+        {
+            for i in 0..n {
+                let Ok(ctrl) = list.GetSession(i) else { continue };
+                if let Ok(state) = ctrl.GetState()
+                    && state == AudioSessionStateExpired
+                {
+                    continue;
+                }
+                let Ok(c2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                let pid = c2.GetProcessId().unwrap_or(0);
+                if pid == 0 {
+                    continue; // system sounds have no process: not a mixer row
+                }
+                let Ok(vol) = ctrl.cast::<ISimpleAudioVolume>() else { continue };
+                let volume = vol.GetMasterVolume().unwrap_or(1.0);
+                let muted = vol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                cache.push((pid, vol));
+                out.entry(pid).or_insert_with(|| {
+                    let exe = process_exe(pid);
+                    let name = app_name(&exe, pid);
+                    AppSession { pid, exe, name, volume, muted }
+                });
+            }
+        }
+    }
+    SESS.with_borrow_mut(|c| *c = cache);
+    let mut v: Vec<AppSession> = out.into_values().collect();
+    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v
+}
+
+/// Sets the volume (0..1) of every session of `pid`.
+pub(crate) fn set_app_volume(pid: u32, v: f32) {
+    let v = v.clamp(0.0, 1.0);
+    SESS.with_borrow(|c| {
+        for (p, vol) in c {
+            if *p == pid {
+                // SAFETY: the control came from the audio engine; a closed session just refuses.
+                let _ = unsafe { vol.SetMasterVolume(v, std::ptr::null()) };
+            }
+        }
+    });
+}
+
+/// Mutes or unmutes every session of `pid`.
+pub(crate) fn set_app_mute(pid: u32, muted: bool) {
+    SESS.with_borrow(|c| {
+        for (p, vol) in c {
+            if *p == pid {
+                // SAFETY: as in `set_app_volume`.
+                let _ = unsafe { vol.SetMute(muted, std::ptr::null()) };
+            }
+        }
+    });
 }
 
 // The system's own switch of the default device. It has no documented API: this is the COM class Windows' sound panel and every

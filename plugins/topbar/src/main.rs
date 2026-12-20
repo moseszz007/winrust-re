@@ -72,6 +72,9 @@ mod appbar;
 mod icons;
 mod pins;
 mod file_manager;
+mod argus; // the task manager: Argus when the user installed it
+mod weather; // the weather chip and panel: Open-Meteo forecast for the saved place
+mod wireless; // battery levels of wireless devices from BatteryHub's history
 mod appid;
 mod fullscreen;
 mod drag_hover;
@@ -295,12 +298,12 @@ fn sc(v: i32) -> i32 {
 /// Tooltip text of a bar element ("" = none).
 unsafe fn tip_text(h: i32) -> String {
     match h {
-        SEARCH => "Search".into(),
-        TASKVIEW => t!("Представление задач", "Task View", ja: "タスク ビュー", pt: "Visão de Tarefas").into(),
+        SEARCH => t!("Поиск", "Search", ja: "検索", pt: "Pesquisar", zh: "搜索").into(),
+        TASKVIEW => t!("Представление задач", "Task View", ja: "タスク ビュー", pt: "Visão de Tarefas", zh: "任务视图").into(),
         POW_R => t!("Перезагрузка", "Restart", ja: "再起動", pt: "Reiniciar", zh: "重启").into(),
         POW_S => t!("Завершение работы", "Shut down", ja: "シャットダウン", pt: "Desligar", zh: "关机").into(),
-        0 => "Start".into(),
-        TAPP => "Hidden icons".into(),
+        0 => t!("Пуск", "Start", ja: "スタート", pt: "Iniciar", zh: "开始").into(),
+        TAPP => t!("Скрытые значки", "Hidden icons", ja: "非表示のアイコン", pt: "Ícones ocultos", zh: "隐藏的图标").into(),
         TAPP2 => t!("Выбрать значки трея для этой панели", "Choose tray icons for this bar", ja: "このバーのトレイ アイコンを選択", pt: "Escolher ícones da bandeja para esta barra", zh: "选择此任务栏的托盘图标").into(),
         t if t > TAPP2 && t < TAPP2 + 100 => tray2_idx().get((t - TAPP2 - 1) as usize).and_then(|&i| TAPPS.with_borrow(|t| t.get(i).map(|i| i.tip.clone()))).unwrap_or_default(),
         ALARM_I => alarms_live::pill_tip(),
@@ -323,7 +326,7 @@ unsafe fn tip_text(h: i32) -> String {
         },
         VOL_I => vol_tip(),
         BAT_I => match BAT.get() {
-            (p, ac) if p >= 0 => format!("Battery {p}%{}", if ac { " · plugged in" } else { "" }),
+            (p, ac) if p >= 0 => battery_tip(p, ac),
             _ => String::new(),
         },
         t if t > TAPP && t < TAPP + 100 => bar_idx().get((t - TAPP - 1) as usize).and_then(|&i| TAPPS.with_borrow(|t| t.get(i).map(|i| i.tip.clone()))).unwrap_or_default(),
@@ -337,7 +340,7 @@ unsafe fn tip_text(h: i32) -> String {
             match (wins.first(), lnk) {
                 (Some(&w), _) if wins.len() > 1 => format!("{}  (+{})", title(w), wins.len() - 1),
                 (Some(&w), _) => title(w),
-                (None, Some((_, true))) => file_manager::NAME.into(),
+                (None, Some((_, true))) => file_manager::name().into(),
                 (None, Some((l, _))) => std::path::Path::new(&l).file_stem().unwrap_or_default().to_string_lossy().into(),
                 _ => String::new(),
             }
@@ -348,10 +351,23 @@ unsafe fn tip_text(h: i32) -> String {
 
 fn vol_tip() -> String {
     match VOL.get() {
-        (v, false) if v >= 0 => format!("Volume {v}%"),
-        (_, true) => "Muted".into(),
-        _ => "Volume".into(),
+        (v, false) if v >= 0 => tf!("Громкость {v}%", "Volume {v}%", ja: "音量 {v}%", pt: "Volume {v}%", zh: "音量 {v}%"),
+        (_, true) => t!("Без звука", "Muted", ja: "ミュート", pt: "Mudo", zh: "静音").into(),
+        _ => t!("Громкость", "Volume", ja: "音量", pt: "Volume", zh: "音量").into(),
     }
+}
+
+/// The battery button's tooltip: the level, whether it is charging from the mains, and the right-click hint of the
+/// wireless devices' charge panel.
+fn battery_tip(p: i32, ac: bool) -> String {
+    let plugged = if ac { t!(" · в сети", " · plugged in", ja: " · 電源に接続", pt: " · na tomada", zh: " · 已接通电源") } else { "" };
+    tf!(
+        "Батарея {p}%{plugged} · правый клик — беспроводные устройства",
+        "Battery {p}%{plugged} · right-click for wireless devices",
+        ja: "バッテリー {p}%{plugged} · 右クリックでワイヤレス デバイス",
+        pt: "Bateria {p}%{plugged} · botão direito para dispositivos sem fio",
+        zh: "电池 {p}%{plugged} · 右键单击查看无线设备"
+    )
 }
 
 /// The hint of bar element `key` after `delay` ms (the mockup waits .25 s), `hold` ms at most.
@@ -702,6 +718,7 @@ fn wicon(ic: HICON) -> windows::Win32::UI::WindowsAndMessaging::HICON {
 
 fn main() {
     winrust_common::crash::install("topbar"); // a panic leaves its message in %LOCALAPPDATA%\WinRust\crash.log before the abort
+    weather::refresh(); // the forecast loads in the background: now, then every 30 minutes (failed fetches every 20 seconds)
     run();
     quit(0);
 }

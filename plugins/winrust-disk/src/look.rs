@@ -1,7 +1,7 @@
 //! The colours, icons and number formats of the mockup (DiskMap.html), written as its CSS and its script write them.
 use crate::model::Category;
 use winrust_ui::gfx::Rgba;
-use winrust_common::style;
+use winrust_common::{style, tf};
 
 // `[data-app=dk]` and `[data-theme=light]`: dark value, light value
 pub const WIN: Rgba = Rgba::pair(0x18191e, 0xfbfbfc);
@@ -120,20 +120,29 @@ pub fn brighter(c: Rgba, k: f32) -> Rgba {
 // ---------------------------------------------------------------------------------------------------------------------
 // numbers as the mockup writes them
 
+fn dec(v: f64, digits: usize) -> String {
+    let s = format!("{:.*}", digits, v);
+    if winrust_common::dot!() { s } else { s.replace('.', ",") }
+}
+
 /// `human` of the mockup: 1.4 KB is 2 KB, 12 MB, 7.3 GB, 421 GB, 1.25 TB.
 #[must_use]
 pub fn human(b: u64) -> String {
     const KB: f64 = 1024.0;
     let v = b as f64;
     if v >= KB * KB * KB * KB {
-        format!("{:.2} TB", v / (KB * KB * KB * KB))
+        tf!("{} ТБ", "{} TB", ja: "{} TB", pt: "{} TB", zh: "{} TB", dec(v / (KB * KB * KB * KB), 2))
     } else if v >= KB * KB * KB {
         let gb = v / (KB * KB * KB);
-        if v >= 100.0 * KB * KB * KB { format!("{gb:.0} GB") } else { format!("{gb:.1} GB") }
+        if v >= 100.0 * KB * KB * KB {
+            tf!("{} ГБ", "{} GB", ja: "{} GB", pt: "{} GB", zh: "{} GB", dec(gb, 0))
+        } else {
+            tf!("{} ГБ", "{} GB", ja: "{} GB", pt: "{} GB", zh: "{} GB", dec(gb, 1))
+        }
     } else if v >= KB * KB {
-        format!("{:.0} MB", v / (KB * KB))
+        tf!("{} МБ", "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", dec(v / (KB * KB), 0))
     } else {
-        format!("{} KB", (v / KB).round().max(1.0))
+        tf!("{} КБ", "{} KB", ja: "{} KB", pt: "{} KB", zh: "{} KB", format!("{}", (v / KB).round().max(1.0)))
     }
 }
 
@@ -144,7 +153,7 @@ pub fn pct(x: u64, total: u64) -> String {
     if v >= 10.0 {
         format!("{}%", v.round())
     } else if v >= 1.0 {
-        format!("{v:.1}%")
+        format!("{}%", dec(v, 1))
     } else if v > 0.0 {
         "<1%".into()
     } else {
@@ -198,15 +207,15 @@ mod tests {
     #[test]
     fn numbers_are_written_as_the_mockup_writes_them() {
         let gb = |x: f64| (x * 1_073_741_824.0).round() as u64;
-        assert_eq!(human(gb(98.4)), "98.4 GB");
-        assert_eq!(human(gb(618.0)), "618 GB");
-        assert_eq!(human(gb(9.8)), "9.8 GB");
-        assert_eq!(human(gb(1.25 * 1024.0)), "1.25 TB");
-        assert_eq!(human(37 * 1_048_576), "37 MB");
-        assert_eq!(human(4000), "4 KB");
-        assert_eq!(human(1), "1 KB");
+        assert_eq!(human(gb(98.4)), "98,4 ГБ");
+        assert_eq!(human(gb(618.0)), "618 ГБ");
+        assert_eq!(human(gb(9.8)), "9,8 ГБ");
+        assert_eq!(human(gb(1.25 * 1024.0)), "1,25 ТБ");
+        assert_eq!(human(37 * 1_048_576), "37 МБ");
+        assert_eq!(human(4000), "4 КБ");
+        assert_eq!(human(1), "1 КБ");
         assert_eq!(pct(49, 100), "49%");
-        assert_eq!(pct(5, 100), "5.0%");
+        assert_eq!(pct(5, 100), "5,0%");
         assert_eq!(pct(1, 1000), "<1%");
         assert_eq!(pct(0, 100), "0%");
         assert_eq!(pct(5, 0), "0%");

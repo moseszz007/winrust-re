@@ -3,6 +3,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use winrust_common::mft::ROOT;
+use winrust_common::{t, tf};
 use winrust_ui::{
     core::App,
     frame::{Button, Cx, Id, Mods, Req},
@@ -124,7 +125,17 @@ fn the_right_button_opens_the_menu_of_the_item_and_the_choices_do_what_they_say(
     let (mut d, f) = disk();
     let cx = click_tile(&mut d, "Games", Button::Right);
     let items = menu_of(&cx);
-    assert_eq!(texts(&items), vec!["Games", "Open", "Show in file manager", "Copy path", "", "Delete…"]);
+    assert_eq!(
+        texts(&items),
+        vec![
+            "Games",
+            t!("Открыть", "Open", ja: "開く", pt: "Abrir", zh: "打开"),
+            t!("Показать в файловом менеджере", "Show in file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示"),
+            t!("Копировать путь", "Copy path", ja: "パスをコピー", pt: "Copiar caminho", zh: "复制路径"),
+            "",
+            t!("Удалить…", "Delete…", ja: "削除…", pt: "Excluir…", zh: "删除…"),
+        ]
+    );
     assert!(items[0].disabled && items[5].danger, "the first row only names it; Delete is red");
     d.command(TAG_MENU, A_SHOW, &mut Cx::default());
     assert_eq!(f.log.lock().unwrap().reveals, vec!["C:\\Games".to_string()]);
@@ -139,7 +150,15 @@ fn the_right_button_opens_the_menu_of_the_item_and_the_choices_do_what_they_say(
     assert_eq!(d.nav.path().len(), 2);
     // the menu of the empty map: up, show, scan again
     let cx = click(&mut d, ID_MAP, Button::Right);
-    assert_eq!(texts(&menu_of(&cx)), vec!["Games", "Up one level", "Show in file manager", "Scan again"]);
+    assert_eq!(
+        texts(&menu_of(&cx)),
+        vec![
+            "Games",
+            t!("На уровень выше", "Up one level", ja: "1 つ上の階層へ", pt: "Subir um nível", zh: "上一级"),
+            t!("Показать в файловом менеджере", "Show in file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示"),
+            t!("Сканировать снова", "Scan again", ja: "再スキャン", pt: "Verificar novamente", zh: "重新扫描"),
+        ]
+    );
     d.command(TAG_MENU, A_UP, &mut Cx::default());
     assert!(d.nav.at_root());
     assert!(deletes(&f).is_empty(), "no menu choice deletes: Delete… only asks");
@@ -187,7 +206,7 @@ fn deleting_for_good_goes_through_the_deleter_with_the_confirmation_then_the_tre
     assert_eq!((d.data.as_ref().unwrap().used(), find(&d, "Call of Duty")), (used - size, None));
     assert_eq!(d.drives[0].free, free + size, "the drive has what was freed");
     let t = d.toast.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.undo, t.ok), ("98.4 GB freed · Call of Duty deleted", false, true));
+    assert_eq!((t.text.as_str(), t.undo, t.ok), (tf!("Освобождено {} · {} удалено", "{} freed · {} deleted", ja: "{} を解放 · {} を削除", pt: "{} liberados · {} excluído", zh: "已释放 {} · 已删除 {}", "98,4 ГБ", "Call of Duty").as_str(), false, true));
     assert!(d.dlg.is_none() && d.busy().is_none());
 }
 
@@ -236,7 +255,7 @@ fn a_refused_deletion_leaves_everything_and_says_why_for_good_and_for_the_bin() 
     click(&mut d, ID_DLG_OK, Button::Left);
     d.take_events();
     assert_eq!((find(&d, "Call of Duty"), d.data.as_ref().unwrap().used(), d.drives[0].free), (Some(id), used, free));
-    assert_eq!(d.toast.as_ref().map(|t| (t.text.as_str(), t.ok)), Some(("Couldn’t delete Call of Duty: access denied", false)));
+    assert_eq!(d.toast.as_ref().map(|t| (t.text.as_str(), t.ok)), Some((tf!("Не удалось удалить {}: {}", "Couldn’t delete {}: {}", ja: "{} を削除できませんでした: {}", pt: "Não foi possível excluir {}: {}", zh: "无法删除 {}：{}", "Call of Duty", "access denied").as_str(), false)));
     assert!(d.busy().is_none(), "and it can be tried again");
     // to the bin: it was off the screen, and comes back when the shell refuses
     d.ask_delete(id);
@@ -245,7 +264,7 @@ fn a_refused_deletion_leaves_everything_and_says_why_for_good_and_for_the_bin() 
     d.flush_now();
     d.take_events();
     assert_eq!((find(&d, "Call of Duty"), d.data.as_ref().unwrap().used()), (Some(id), used));
-    assert!(d.toast.as_ref().is_some_and(|t| !t.ok && t.text.contains("Recycle Bin")));
+    assert!(d.toast.as_ref().is_some_and(|t| !t.ok && t.text.contains(t!("Корзину", "Recycle Bin", ja: "ごみ箱", pt: "Lixeira", zh: "回收站"))));
 }
 
 #[test]
@@ -259,7 +278,7 @@ fn the_recycle_bin_waits_for_the_toast_and_undo_brings_it_back_and_nothing_is_se
     assert_eq!(find(&d, "Call of Duty"), None, "it is off the screen at once");
     assert!(deletes(&f).is_empty(), "and still where it was on the disk until the toast is over");
     let t = d.toast.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.undo), ("Call of Duty moved to the Recycle Bin", true));
+    assert_eq!((t.text.as_str(), t.undo), (tf!("{} перемещено в Корзину", "{} moved to the Recycle Bin", ja: "{} をごみ箱に移動しました", pt: "{} movido para a Lixeira", zh: "{} 已移至回收站", "Call of Duty").as_str(), true));
     click(&mut d, ID_TOAST_UNDO, Button::Left);
     assert_eq!((find(&d, "Call of Duty"), d.data.as_ref().unwrap().used(), d.toast.is_none()), (Some(id), used, true));
     // the wake that was set for it finds nothing to do
@@ -399,7 +418,7 @@ fn the_panel_shows_the_item_in_focus_and_biggest_here_takes_you_there() {
 #[test]
 fn the_legend_dims_what_is_not_in_the_category_and_empty_folders_have_a_card() {
     let (mut d, _) = disk();
-    assert_eq!(d.cat_list().first().map(|c| c.label()), Some("Games"), "the biggest category first");
+    assert_eq!(d.cat_list().first().map(|c| c.label()), Some(t!("Игры", "Games", ja: "ゲーム", pt: "Jogos", zh: "游戏")), "the biggest category first");
     assert_eq!(d.cat_list().len(), 8);
     go(&mut d, &["Users", "Alex", "Pictures", "Screenshots"]);
     let ids: Vec<u32> = d.layout.as_ref().unwrap().tiles.iter().map(|t| t.id).collect();

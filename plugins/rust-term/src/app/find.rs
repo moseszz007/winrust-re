@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Cx, Mods};
 use winrust_ui::widgets::field_model::{Ev, TextField};
 
@@ -66,9 +67,9 @@ impl Find {
         if self.query().is_empty() {
             (String::new(), false)
         } else if self.hits.is_empty() {
-            ("No results".to_owned(), true)
+            (t!("Ничего не найдено", "No results", ja: "結果なし", pt: "Sem resultados", zh: "无结果").to_owned(), true)
         } else {
-            (format!("{} of {}", self.cur.min(self.hits.len() - 1) + 1, self.hits.len()), false)
+            (tf!("{} из {}", "{} of {}", ja: "{} / {}", pt: "{} de {}", zh: "{} / {}", self.cur.min(self.hits.len() - 1) + 1, self.hits.len()), false)
         }
     }
 

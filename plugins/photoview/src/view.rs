@@ -1,5 +1,6 @@
 //! Where the picture is on the stage: fit, zoom about a point, pan limits, the navigator and the filmstrip's place. All in DIPs, no
 //! drawing, so it is checked by tests. It is the mockup's `renderVals` (PhotoViewer.html) in Rust.
+use winrust_common::tf;
 
 /// The room a fitted picture leaves round it, each side.
 pub const MARGIN: f32 = 24.0;
@@ -93,7 +94,7 @@ pub fn zoom_label(zm: Option<Zoom>, fit: f32) -> String {
     match zm {
         Some(z) => format!("{}%", (z.z * 100.0).round()),
         None if fit >= 1.0 => "100%".into(),
-        None => format!("Fit · {}%", (fit * 100.0).round()),
+        None => tf!("Вписать · {}%", "Fit · {}%", ja: "全体表示 · {}%", pt: "Ajustar · {}%", zh: "适应 · {}%", (fit * 100.0).round()),
     }
 }
 
@@ -133,7 +134,7 @@ mod tests {
     fn fit_is_what_the_mockup_prints() {
         let g = aurora();
         assert!((g.fit() - 0.3433).abs() < 1e-3, "{}", g.fit());
-        assert_eq!(zoom_label(None, g.fit()), "Fit · 34%");
+        assert_eq!(zoom_label(None, g.fit()), tf!("Вписать · {}%", "Fit · {}%", ja: "全体表示 · {}%", pt: "Ajustar · {}%", zh: "适应 · {}%", (g.fit() * 100.0).round()));
         assert_eq!(zoom_label(None, 1.0), "100%");
         assert_eq!(zoom_label(Some(Zoom { z: 3.0, ox: 0.0, oy: 0.0 }), 0.3), "300%");
         // a small picture is not enlarged, and a tiny stage does not make the zoom vanish

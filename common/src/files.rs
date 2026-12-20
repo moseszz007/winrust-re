@@ -49,8 +49,16 @@ impl Target {
     }
 
     /// Starts `exe` for it with the desktop user's normal token (as [`crate::reveal`] does); false when nothing was started.
+    /// RustyFiles takes a folder (no `/select`: it shows a file's own folder instead).
     pub fn launch(&self, exe: &Path) -> bool {
-        let args = self.args();
+        let args = if crate::is_rustyfiles(exe) {
+            match self {
+                Self::Select(p) => Path::new(p).parent().map(|d| vec![d.to_string_lossy().into_owned()]).unwrap_or_default(),
+                other => other.args(),
+            }
+        } else {
+            self.args()
+        };
         if crate::proc::spawn_as_user(exe, &args).is_ok() {
             return true;
         }

@@ -19,7 +19,7 @@ use crate::{
     look::{self, human, pct},
     model::{Category, AGG},
 };
-use winrust_common::{mft::ROOT, style};
+use winrust_common::{mft::ROOT, style, t, tf};
 
 mod side;
 
@@ -115,8 +115,9 @@ impl Disk {
         c.fill(Rect::new(tile.x + 5.0 + big + 2.0, tile.y + 5.0, small, big), 2.0, Rgba::pure_white(0.7));
         c.fill(Rect::new(tile.x + 5.0 + big + 2.0, tile.y + 5.0 + big + 2.0, small, small), 2.0, Rgba::pure_white(0.45));
         let tf = font(14.0, 600);
-        let tw = c.measure("WinRust Disk", tf).ceil();
-        c.text("WinRust Disk", Rect::new(56.0, 0.0, tw, BAR_H), tf, ui::T1, Align::Start);
+        let app_name = t!("Диск WinRust", "WinRust Disk", ja: "WinRust ディスク", pt: "Disco WinRust", zh: "WinRust 磁盘");
+        let tw = c.measure(app_name, tf).ceil();
+        c.text(app_name, Rect::new(56.0, 0.0, tw, BAR_H), tf, ui::T1, Align::Start);
         let sep1 = 56.0 + tw + 12.0 + 4.0;
         c.fill(Rect::new(sep1, 16.0, 1.0, 24.0), 0.0, Rgba::white(0.08));
 
@@ -146,14 +147,15 @@ impl Disk {
         let sep2 = btns_x - 12.0 - 4.0 - 1.0;
         c.fill(Rect::new(sep2, 18.0, 1.0, 20.0), 0.0, Rgba::white(0.08));
         let rf = font(13.0, 500);
-        let rw = 10.0 + 15.0 + 7.0 + c.measure("Rescan", rf).ceil() + 12.0;
+        let rescan = t!("Пересканировать", "Rescan", ja: "再スキャン", pt: "Verificar novamente", zh: "重新扫描");
+        let rw = 10.0 + 15.0 + 7.0 + c.measure(rescan, rf).ceil() + 12.0;
         let rr = Rect::new(sep2 - 4.0 - 12.0 - rw, 12.0, rw, 32.0);
         let hot = f.focusable(ID_RESCAN, rr);
         f.hand();
-        f.tip("Scan again (F5)");
+        f.tip(t!("Сканировать снова (F5)", "Scan again (F5)", ja: "再スキャン (F5)", pt: "Verificar novamente (F5)", zh: "重新扫描 (F5)"));
         plate(c, rr, 9.0, 0.06, hot.hover);
         c.icon(look::ICON_RESCAN, (rr.x + 10.0 + 7.5, rr.cy()), 15.0, 2.0, ui::T1, 0.0);
-        c.text("Rescan", Rect::new(rr.x + 10.0 + 15.0 + 7.0, rr.y, rw, rr.h), rf, ui::T1, Align::Start);
+        c.text(rescan, Rect::new(rr.x + 10.0 + 15.0 + 7.0, rr.y, rw, rr.h), rf, ui::T1, Align::Start);
         ring_focus(c, rr, 9.0, hot.focus);
 
         // the drives: 40 high, an icon, the name and what is free, a bar of what is used
@@ -170,7 +172,7 @@ impl Disk {
     fn draw_chip(&mut self, c: &mut Canvas<'_>, f: &mut Frame<'_>, i: usize, d: &DriveInfo, x: f32) -> f32 {
         let on = i == self.drive;
         let name = format!("{}: {}", d.letter, d.label);
-        let free = format!("{} free", human(d.free));
+        let free = tf!("{} свободно", "{} free", ja: "{} 空き", pt: "{} livre", zh: "{} 可用", human(d.free));
         let (nf, ff) = (font(12.0, 600), font(12.0, 400).tabular());
         let (nw, fw) = (c.measure(&name, nf).ceil(), c.measure(&free, ff).ceil());
         let col = (nw + 10.0 + fw).max(86.0);
@@ -212,7 +214,7 @@ impl Disk {
         if !at_root {
             f.hand();
         }
-        f.tip("Up (Backspace)");
+        f.tip(t!("Вверх (Backspace)", "Up (Backspace)", ja: "上へ (Backspace)", pt: "Subir (Backspace)", zh: "上一级 (Backspace)"));
         let dim = if at_root { 0.35 } else { 1.0 };
         c.faded(dim, |c| {
             c.fill(up, 9.0, Rgba::white(0.08 * hot.hover));
@@ -222,7 +224,10 @@ impl Disk {
 
         // the view switch, flush right: 2 px of well round two buttons
         let vf = font(12.0, 500);
-        let labels = [("Map", look::ICON_MAP), ("List", look::ICON_LIST)];
+        let labels = [
+            (t!("Карта", "Map", ja: "マップ", pt: "Mapa", zh: "地图"), look::ICON_MAP),
+            (t!("Список", "List", ja: "リスト", pt: "Lista", zh: "列表"), look::ICON_LIST),
+        ];
         let widths: Vec<f32> = labels.iter().map(|(l, _)| 10.0 + 14.0 + 6.0 + c.measure(l, vf).ceil() + 10.0).collect();
         let total = 4.0 + widths.iter().sum::<f32>();
         let well = Rect::new(w - 16.0 - total, y + 8.0, total, 32.0);
@@ -251,7 +256,13 @@ impl Disk {
             .iter()
             .map(|&id| if id == ROOT { self.cur().map_or_else(String::new, |d| format!("{} ({}:)", d.label, d.letter)) } else { self.data.as_ref().map_or_else(String::new, |d| d.name(id).to_string()) })
             .collect();
-        let size_text = if self.ready() { human(self.data.as_ref().map_or(0, |d| d.size(self.nav.current()))) } else if self.scanning() { "scanning…".into() } else { "not scanned".into() };
+        let size_text = if self.ready() {
+            human(self.data.as_ref().map_or(0, |d| d.size(self.nav.current())))
+        } else if self.scanning() {
+            t!("сканирование…", "scanning…", ja: "スキャン中…", pt: "verificando…", zh: "正在扫描…").into()
+        } else {
+            t!("не просканировано", "not scanned", ja: "未スキャン", pt: "não verificado", zh: "尚未扫描").into()
+        };
         f.clipped(c, nav, |c, f| {
             let mut x = nav.x;
             let n = labels.len();
@@ -290,22 +301,34 @@ impl Disk {
         c.fill(Rect::new(0.0, y - 1.0, w, 1.0), 0.0, Rgba::white(0.05));
         let letter = self.letter();
         let (left, right) = if let Some(j) = self.busy_name() {
-            (format!("Deleting {j}…"), String::new())
+            (tf!("Удаление {}…", "Deleting {}…", ja: "{} を削除中…", pt: "Excluindo {}…", zh: "正在删除 {}…", j), String::new())
         } else if self.scanning() {
-            (format!("Scanning {letter}:…"), String::new())
+            (tf!("Сканирование {}:…", "Scanning {}:…", ja: "{}: をスキャン中…", pt: "Verificando {}:…", zh: "正在扫描 {}:…", letter), String::new())
         } else if !self.ready() {
-            (format!("{letter}: hasn’t been scanned yet"), String::new())
+            (tf!("{}: ещё не просканирован", "{}: hasn’t been scanned yet", ja: "{}: はまだスキャンされていません", pt: "{}: ainda não foi verificado", zh: "{}: 尚未扫描", letter), String::new())
         } else {
             let d = self.data.as_ref();
             let hov = self.hot.and_then(|r| d.map(|d| (d.path(r), d.size(r), d.is_dir(r))));
             let left = match hov {
-                Some((p, s, dir)) => format!("{p} — {}{}", human(s), if dir { " · click to open" } else { "" }),
-                None => "Click a folder to open it · Backspace goes up · right-click for more · Tab switches drives".into(),
+                Some((p, s, dir)) => {
+                    if dir {
+                        tf!("{} — {} · нажмите, чтобы открыть", "{} — {} · click to open", ja: "{} — {} · クリックして開く", pt: "{} — {} · clique para abrir", zh: "{} — {} · 点击打开", p, human(s))
+                    } else {
+                        format!("{p} — {}", human(s))
+                    }
+                }
+                None => t!(
+                    "Нажмите на папку, чтобы открыть её · Backspace — вверх · правый клик — меню · Tab переключает диски",
+                    "Click a folder to open it · Backspace goes up · right-click for more · Tab switches drives",
+                    ja: "フォルダーをクリックして開く · Backspace で上へ · 右クリックでメニュー · Tab でドライブ切替",
+                    pt: "Clique numa pasta para abri-la · Backspace sobe · clique com o botão direito para mais · Tab troca de unidade",
+                    zh: "点击文件夹即可打开 · Backspace 返回上一级 · 右键查看更多 · Tab 切换驱动器"
+                ).into(),
             };
             let files = d.map_or(0, |d| d.counts(ROOT).0);
             let right = match &self.scanned_in {
-                Some(t) => format!("{} files · scanned in {t}", look::grouped(u64::from(files))),
-                None => format!("{} files", look::grouped(u64::from(files))),
+                Some(t) => tf!("{} файлов · просканировано за {}", "{} files · scanned in {}", ja: "{} ファイル · {} でスキャン完了", pt: "{} arquivos · verificado em {}", zh: "{} 个文件 · 扫描耗时 {}", look::grouped(u64::from(files)), t),
+                None => tf!("{} файлов", "{} files", ja: "{} ファイル", pt: "{} arquivos", zh: "{} 个文件", look::grouped(u64::from(files))),
             };
             (left, right)
         };
@@ -512,18 +535,19 @@ impl Disk {
 
     fn draw_empty(&mut self, c: &mut Canvas<'_>, f: &mut Frame<'_>, map: Rect) {
         // an icon, a line, a button; 8 apart
-        let (bw, bh) = (c.measure("Go up", font(13.0, 500)).ceil() + 24.0, 32.0);
+        let up_label = t!("Наверх", "Go up", ja: "上へ", pt: "Subir", zh: "上一级");
+        let (bw, bh) = (c.measure(up_label, font(13.0, 500)).ceil() + 24.0, 32.0);
         let total = 30.0 + 8.0 + 16.0 + 8.0 + 6.0 + bh;
         let mut y = map.cy() - total / 2.0;
         c.icon(look::ICON_FOLDER, (map.cx(), y + 15.0), 30.0, 1.6, ui::T3, 0.0);
         y += 30.0 + 8.0;
-        c.text("This folder is empty", Rect::new(map.x, y, map.w, 16.0), font(13.0, 500), ui::T1, Align::Center);
+        c.text(t!("Эта папка пуста", "This folder is empty", ja: "このフォルダーは空です", pt: "Esta pasta está vazia", zh: "此文件夹为空"), Rect::new(map.x, y, map.w, 16.0), font(13.0, 500), ui::T1, Align::Center);
         y += 16.0 + 8.0 + 6.0;
         let b = Rect::new(map.cx() - bw / 2.0, y, bw, bh);
         let hot = f.focusable(ID_EMPTY_UP, b);
         f.hand();
         c.fill(b, 9.0, Rgba::white(0.08 + 0.05 * hot.hover));
-        c.text("Go up", b, font(13.0, 500), ui::T1, Align::Center);
+        c.text(up_label, b, font(13.0, 500), ui::T1, Align::Center);
         ring_focus(c, b, 9.0, hot.focus);
     }
 
@@ -535,22 +559,51 @@ impl Disk {
             Block::Admin => (
                 look::ICON_SHIELD_BANG,
                 Some(look::rgb(look::BLOCK_ORANGE)),
-                "Administrator rights needed".to_string(),
-                "WinRust Disk reads the drive’s file table directly, which is why a full scan takes seconds. Windows allows that only for administrators.".to_string(),
-                "Restart as administrator",
-                Some("Scan slowly instead"),
+                t!("Нужны права администратора", "Administrator rights needed", ja: "管理者権限が必要です", pt: "Direitos de administrador necessários", zh: "需要管理员权限").to_string(),
+                t!(
+                    "WinRust Disk читает таблицу файлов диска напрямую, поэтому полное сканирование занимает секунды. Windows разрешает это только администраторам.",
+                    "WinRust Disk reads the drive’s file table directly, which is why a full scan takes seconds. Windows allows that only for administrators.",
+                    ja: "WinRust Disk はドライブのファイル テーブルを直接読み取るため、フル スキャンは数秒で済みます。Windows はこれを管理者にのみ許可しています。",
+                    pt: "O WinRust Disk lê diretamente a tabela de arquivos da unidade, por isso uma verificação completa leva segundos. O Windows permite isso apenas a administradores.",
+                    zh: "WinRust Disk 直接读取驱动器的文件表，因此完整扫描只需数秒。Windows 仅允许管理员执行此操作。"
+                ).to_string(),
+                t!("Перезапустить от имени администратора", "Restart as administrator", ja: "管理者として再起動", pt: "Reiniciar como administrador", zh: "以管理员身份重新启动"),
+                Some(t!("Просканировать медленно", "Scan slowly instead", ja: "代わりに低速でスキャン", pt: "Verificar lentamente em vez disso", zh: "改为慢速扫描")),
                 true,
             ),
             Block::Fs => (
                 look::ICON_USB_BANG,
                 None,
-                format!("{letter}: uses {}", d.as_ref().map_or("this file system", |d| d.fs.as_str())),
-                format!("Fast scanning reads the NTFS file table. This drive can still be scanned file by file — it takes about a minute for {}.", human(d.as_ref().map_or(0, |d| d.total))),
-                "Scan slowly",
+                tf!(
+                    "{}: использует {}",
+                    "{}: uses {}",
+                    ja: "{}: は {} を使用しています",
+                    pt: "{}: usa {}",
+                    zh: "{}：使用 {}",
+                    letter,
+                    d.as_ref().map_or(t!("эта файловая система", "this file system", ja: "このファイル システム", pt: "este sistema de arquivos", zh: "此文件系统"), |d| d.fs.as_str())
+                ),
+                tf!(
+                    "Быстрое сканирование читает таблицу файлов NTFS. Этот диск всё ещё можно просканировать по файлам — это займёт около минуты для {}.",
+                    "Fast scanning reads the NTFS file table. This drive can still be scanned file by file — it takes about a minute for {}.",
+                    ja: "高速スキャンは NTFS のファイル テーブルを読み取ります。このドライブはファイルごとのスキャンも可能です — {} で約 1 分かかります。",
+                    pt: "A verificação rápida lê a tabela de arquivos NTFS. Esta unidade ainda pode ser verificada arquivo por arquivo — leva cerca de um minuto para {}.",
+                    zh: "快速扫描会读取 NTFS 文件表。此驱动器仍可逐文件扫描——{} 大约需要一分钟。",
+                    human(d.as_ref().map_or(0, |d| d.total))
+                ),
+                t!("Сканировать медленно", "Scan slowly", ja: "低速でスキャン", pt: "Verificar lentamente", zh: "慢速扫描"),
                 None,
                 false,
             ),
-            Block::Failed(e) => (look::ICON_SHIELD_BANG, Some(Rgba::css(229, 72, 77, 1.0)), format!("Couldn’t read {letter}:"), e.clone(), "Try again", None, false),
+            Block::Failed(e) => (
+                look::ICON_SHIELD_BANG,
+                Some(Rgba::css(229, 72, 77, 1.0)),
+                tf!("Не удалось прочитать {}:", "Couldn’t read {}:", ja: "{} を読み取れませんでした:", pt: "Não foi possível ler {}:", zh: "无法读取 {}：", letter),
+                e.clone(),
+                t!("Попробовать снова", "Try again", ja: "再試行", pt: "Tentar novamente", zh: "重试"),
+                None,
+                false,
+            ),
         };
         let (bf, tf, mf) = (font(13.0, 600), font(17.0, 600), font(13.0, 400));
         let width = 440.0_f32.min(map.w - 120.0).max(200.0);
@@ -625,14 +678,26 @@ impl Disk {
 
         let p = if s.total == 0 { 0.0 } else { (s.read as f32 / s.total as f32).clamp(0.0, 1.0) };
         let shown = f.tween(K_BAR, 0, p, 200, LINEAR);
-        let title = if s.slow { format!("Scanning {letter}: file by file…") } else { format!("Reading the file table of {letter}:…") };
-        let sub = if s.slow { format!("{fs} drive · this takes a bit longer") } else { "NTFS · every file is counted, nothing is opened".to_string() };
-        let recs = format!("{} of {} {}", look::grouped(s.read), look::grouped(s.total), if s.slow { "files" } else { "records" });
+        let title = if s.slow {
+            tf!("Сканирование {}: по файлам…", "Scanning {}: file by file…", ja: "{}: をファイルごとにスキャン中…", pt: "Verificando {}: arquivo por arquivo…", zh: "正在逐文件扫描 {}:…", letter)
+        } else {
+            tf!("Чтение таблицы файлов {}:…", "Reading the file table of {}:…", ja: "{}: のファイル テーブルを読み取り中…", pt: "Lendo a tabela de arquivos de {}:…", zh: "正在读取 {}: 的文件表…", letter)
+        };
+        let sub = if s.slow {
+            tf!("диск {} · это займёт немного больше времени", "{} drive · this takes a bit longer", ja: "{} ドライブ · 少し時間がかかります", pt: "unidade {} · isso demora um pouco mais", zh: "{} 驱动器 · 这需要多花一点时间", fs)
+        } else {
+            t!("NTFS · учитывается каждый файл, ничего не открывается", "NTFS · every file is counted, nothing is opened", ja: "NTFS · すべてのファイルを数えます。何も開きません", pt: "NTFS · cada arquivo é contado, nada é aberto", zh: "NTFS · 统计每个文件，不打开任何文件").to_string()
+        };
+        let recs = if s.slow {
+            tf!("{} из {} файлов", "{} of {} files", ja: "{} / {} ファイル", pt: "{} de {} arquivos", zh: "{} / {} 个文件", look::grouped(s.read), look::grouped(s.total))
+        } else {
+            tf!("{} из {} записей", "{} of {} records", ja: "{} / {} レコード", pt: "{} de {} registros", zh: "{} / {} 条记录", look::grouped(s.read), look::grouped(s.total))
+        };
         let eta = match s.eta {
-            Some(n) => format!("about {n} s left"),
-            None if p >= 0.98 => "finishing".to_string(),
-            None if p < 0.03 => "estimating…".to_string(),
-            None => format!("about {} s left", ((s.since.elapsed().as_secs_f32() * (1.0 - p) / p).round() as u32).max(1)),
+            Some(n) => tf!("осталось около {} с", "about {} s left", ja: "残り約 {} 秒", pt: "faltam cerca de {} s", zh: "还剩约 {} 秒", n),
+            None if p >= 0.98 => t!("завершение", "finishing", ja: "完了処理中", pt: "finalizando", zh: "即将完成").to_string(),
+            None if p < 0.03 => t!("оценка…", "estimating…", ja: "見積もり中…", pt: "estimando…", zh: "正在估算…").to_string(),
+            None => tf!("осталось около {} с", "about {} s left", ja: "残り約 {} 秒", pt: "faltam cerca de {} s", zh: "还剩约 {} 秒", ((s.since.elapsed().as_secs_f32() * (1.0 - p) / p).round() as u32).max(1)),
         };
         let r = Rect::new((map.cx() - 190.0).round(), (map.cy() - 62.0).round(), 380.0, 124.0);
         c.faded(card, |c| {
@@ -677,15 +742,37 @@ impl Disk {
         c.fill(Rect::new(0.0, 0.0, w, h), 0.0, Rgba::new(5.0 / 255.0, 7.0 / 255.0, 12.0 / 255.0, 0.45 * scrim));
 
         let (tf, sf, lf, of) = (font(15.0, 600), font(12.5, 400), font(13.0, 600), font(12.0, 400));
-        let title = format!("Delete “{}”?", d.name);
-        let sub = format!("{}{} · {}", human(d.size), if d.dir { " · folder with everything inside" } else { "" }, d.parent);
+        let title = tf!("Удалить «{}»?", "Delete “{}”?", ja: "「{}」を削除しますか?", pt: "Excluir “{}”?", zh: "删除“{}”？", d.name);
+        let dir_note = if d.dir { t!(" · папка со всем содержимым", " · folder with everything inside", ja: " · 中身ごとフォルダー", pt: " · pasta com tudo dentro", zh: " · 包含其中所有内容的文件夹") } else { "" };
+        let sub = tf!("{}{} · {}", "{}{} · {}", ja: "{}{} · {}", pt: "{}{} · {}", zh: "{}{} · {}", human(d.size), dir_note, d.parent);
         let (inner, head_w) = (376.0, 376.0 - 42.0 - 14.0);
         let tl = c.lines(&title, tf, head_w).max(1) as f32;
         let sl = c.lines(&sub, sf, head_w).max(1) as f32;
         let head = (tl * 20.25 + 4.0 + sl * 15.1).max(42.0);
         let opts = [
-            (How::Permanently, "Delete permanently".to_string(), format!("Frees {} right away. This can’t be undone.", human(d.size))),
-            (How::RecycleBin, "Move to the Recycle Bin".to_string(), "You can restore it later, but the space stays taken until you empty the bin.".to_string()),
+            (
+                How::Permanently,
+                t!("Удалить навсегда", "Delete permanently", ja: "完全に削除", pt: "Excluir permanentemente", zh: "永久删除").to_string(),
+                tf!(
+                    "Освобождает {} сразу. Это нельзя отменить.",
+                    "Frees {} right away. This can’t be undone.",
+                    ja: "{} をすぐに解放します。元に戻せません。",
+                    pt: "Libera {} imediatamente. Não pode ser desfeito.",
+                    zh: "立即释放 {}。此操作无法撤销。",
+                    human(d.size)
+                ),
+            ),
+            (
+                How::RecycleBin,
+                t!("Переместить в Корзину", "Move to the Recycle Bin", ja: "ごみ箱に移動", pt: "Mover para a Lixeira", zh: "移至回收站").to_string(),
+                t!(
+                    "Его можно восстановить позже, но место останется занятым, пока вы не очистите Корзину.",
+                    "You can restore it later, but the space stays taken until you empty the bin.",
+                    ja: "後で復元できますが、ごみ箱を空にするまで容量は占有されたままです。",
+                    pt: "Você pode restaurá-lo depois, mas o espaço continua ocupado até esvaziar a Lixeira.",
+                    zh: "之后可以还原，但在清空回收站之前，空间仍会被占用。"
+                ).to_string(),
+            ),
         ];
         let heights: Vec<f32> = opts.iter().map(|o| 22.0 + 15.7 + 2.0 + c.lines(&o.2, of, inner - 24.0 - 26.0) as f32 * 17.4).collect();
         let total = 22.0 + head + 18.0 + heights.iter().sum::<f32>() + 6.0 + 18.0 + 36.0 + 22.0;
@@ -729,16 +816,21 @@ impl Disk {
                     y += heights[k] + 6.0;
                 }
                 y += 18.0 - 6.0;
-                let cta = if d.how == How::Permanently { format!("Delete {}", human(d.size)) } else { "Move to Recycle Bin".to_string() };
+                let cta = if d.how == How::Permanently {
+                    tf!("Удалить {}", "Delete {}", ja: "{} を削除", pt: "Excluir {}", zh: "删除 {}", human(d.size))
+                } else {
+                    t!("Переместить в Корзину", "Move to Recycle Bin", ja: "ごみ箱に移動", pt: "Mover para a Lixeira", zh: "移至回收站").to_string()
+                };
                 let bf = font(13.0, 500);
-                let (cw, okw) = (c.measure("Cancel", bf).ceil() + 32.0, c.measure(&cta, font(13.0, 600)).ceil() + 32.0);
+                let cancel_label = t!("Отмена", "Cancel", ja: "キャンセル", pt: "Cancelar", zh: "取消");
+                let (cw, okw) = (c.measure(cancel_label, bf).ceil() + 32.0, c.measure(&cta, font(13.0, 600)).ceil() + 32.0);
                 let ok = Rect::new(x + inner - okw, y, okw, 36.0);
                 let cancel = Rect::new(ok.x - 8.0 - cw, y, cw, 36.0);
                 let hc = f.focusable(ID_DLG_CANCEL, cancel);
                 f.hand();
                 c.transformed(cancel.cx(), cancel.cy(), 1.0 - 0.03 * hc.press, 0.0, 0.0, |c| {
                     c.fill(cancel, 10.0, Rgba::white(0.08 + 0.05 * hc.hover));
-                    c.text("Cancel", cancel, bf, ui::T1, Align::Center);
+                    c.text(cancel_label, cancel, bf, ui::T1, Align::Center);
                 });
                 ring_focus(c, cancel, 10.0, hc.focus);
                 let ho = f.focusable(ID_DLG_OK, ok);
@@ -780,7 +872,8 @@ impl Disk {
         let (text, undo, ok) = (t.text.clone(), t.undo, t.ok);
         let (bf, uf) = (font(13.0, 400), font(13.0, 600));
         let tw = c.measure(&text, bf).ceil();
-        let uw = if undo { c.measure("Undo", uf).ceil() + 24.0 } else { 10.0 };
+        let undo_label = t!("Отменить", "Undo", ja: "元に戻す", pt: "Desfazer", zh: "撤销");
+        let uw = if undo { c.measure(undo_label, uf).ceil() + 24.0 } else { 10.0 };
         let width = 16.0 + 15.0 + 12.0 + tw + 12.0 + uw + 6.0;
         let r = Rect::new(((w - width) / 2.0).round(), h - 46.0 - 40.0, width, 40.0);
         c.faded((tin * (1.0 - tout)).max(0.004), |c| {
@@ -800,7 +893,7 @@ impl Disk {
                     let hot = f.item(ID_TOAST_UNDO, b);
                     f.hand();
                     c.fill(b, 14.0, Rgba::white(0.1 + 0.05 * hot.hover));
-                    c.text("Undo", b, uf, accent().accent_text(), Align::Center);
+                    c.text(undo_label, b, uf, accent().accent_text(), Align::Center);
                 }
             });
         });

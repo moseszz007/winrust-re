@@ -2,8 +2,36 @@
 //! taken from one (split out of main.rs; shares its items through `super::*`).
 use super::*;
 
+/// The icon file a shortcut names (`IconLocation`, without its index), when it has one.
+unsafe fn lnk_icon_location(lnk: &[u16]) -> Option<String> {
+    use windows::Win32::{
+        System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM},
+        UI::Shell::{IShellLinkW, ShellLink},
+    };
+    let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+    let pf: IPersistFile = sl.cast().ok()?;
+    pf.Load(PCWSTR(lnk.as_ptr()), STGM(0)).ok()?;
+    let mut b = [0u16; 520];
+    let mut idx = 0i32;
+    sl.GetIconLocation(&mut b, &mut idx).ok()?;
+    let s = wstr_of(&b);
+    let icon = s.rsplit_once(',').map_or(s.as_str(), |(p, _)| p).trim().trim_matches('"').to_string();
+    (!icon.is_empty()).then_some(icon)
+}
+
 /// The target's own icon: SHGetFileInfo on the .lnk adds the shortcut arrow, so that is only the fallback.
 pub(crate) unsafe fn lnk_icon(lnk: &[u16], target: &str, px: i32) -> HICON {
+    // an installed web app (Chromium PWA): the shortcut names the app's own .ico; the browser exe or Apps folder gives the
+    // browser's icon
+    let id = lnk_aumid(lnk).to_lowercase();
+    let args = lnk_args(lnk).to_lowercase();
+    let pwa = id.starts_with("pwa:") || id.contains("_crx_") || args.split_whitespace().any(|a| a == "--app-id" || a.starts_with("--app-id="));
+    if pwa && let Some(file) = lnk_icon_location(lnk) {
+        let ic = item_icon(&file, px);
+        if !ic.is_null() {
+            return ic;
+        }
+    }
     let ic = item_icon(&resolve_cmd(&wstr_of(lnk)), px);
     if !ic.is_null() {
         return ic;

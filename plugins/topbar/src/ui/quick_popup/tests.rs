@@ -19,14 +19,15 @@ fn the_first_page_is_the_mockups() {
 
 #[test]
 fn the_list_of_devices_makes_the_panel_as_tall_as_the_mockups() {
-    // the strip is 36 high, the card holds a list of 299 (3 outputs, 2 inputs) and its 8 of gap, the rest is as before
+    // the strip is 36 high, the card holds a list of 333 (3 outputs, 2 inputs, the volume mixer and sound settings) and its
+    // 8 of gap, the rest is as before
     let lines = Lines::of(&audio());
-    assert_eq!((lines.height, lines.shown()), (303.0, 299.0));
+    assert_eq!((lines.height, lines.shown()), (337.0, 333.0));
     let g = geo(Sheet::OPEN, false, 90.0, lines.shown());
-    assert_eq!(g.height, 577.0);
+    assert_eq!(g.height, 611.0);
     assert_eq!((g.tiles[8].x, g.tiles[8].y, g.tiles[8].w, g.tiles[8].h), (332.0, 12.0, 36.0, 36.0));
-    assert_eq!((g.wrap.y, g.wrap.h), (66.0, 299.0));
-    assert_eq!(g.device.y, 56.0 + 10.0 + 299.0 + 8.0 - 1.0);
+    assert_eq!((g.wrap.y, g.wrap.h), (66.0, 333.0));
+    assert_eq!(g.device.y, 56.0 + 10.0 + 333.0 + 8.0 - 1.0);
 }
 
 #[test]
@@ -36,7 +37,8 @@ fn the_lines_of_the_list_stand_as_the_mockups_do() {
     assert_eq!(at(Line::Title(true)), Some((0.0, 24.0)));
     assert_eq!(at(Line::Device(true, 0)), Some((26.0, 40.0)));
     assert_eq!(at(Line::Title(false)), Some((152.0, 24.0)));
-    assert_eq!(at(Line::More), Some((264.0, 32.0)));
+    assert_eq!(at(Line::Mixer), Some((264.0, 32.0)));
+    assert_eq!(at(Line::More), Some((298.0, 32.0)));
     // no input device: its title is not there either
     let only_out = Lines::of(&Audio { outputs: audio().outputs, inputs: Vec::new() });
     assert!(only_out.lines.iter().all(|x| x.0 != Line::Title(false)));

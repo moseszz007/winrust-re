@@ -98,15 +98,70 @@ pub fn installed(rel: &str) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// The installed rust-explorer while it replaces Windows Explorer (the `ReplaceExplorer` switch of rs-shell): the file manager that
-/// Explorer's own entry points (its pin on the bar, its command lines) are handed to. None while Explorer is not replaced.
+/// Installed RustyFiles (https://github.com/gelenmedya/rustyfiles): its Velopack launcher keeps the live copy under `current`
+/// (`%LOCALAPPDATA%\rustyfiles` or `Programs\rustyfiles`); a plain copy may sit at the top, under Program Files or where the
+/// user's file associations / App Paths point (the `rustyfiles.exe` entry).
 #[must_use]
-pub fn replacement_file_manager() -> Option<PathBuf> {
+pub fn rustyfiles() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = Vec::new();
+    if let Some(la) = std::env::var_os("LOCALAPPDATA") {
+        let la = PathBuf::from(la);
+        c.push(la.join(r"rustyfiles\current\rustyfiles.exe"));
+        c.push(la.join(r"Programs\rustyfiles\current\rustyfiles.exe"));
+        c.push(la.join(r"Programs\rustyfiles\rustyfiles.exe"));
+        c.push(la.join(r"rustyfiles\rustyfiles.exe"));
+    }
+    if let Some(pf) = std::env::var_os("ProgramFiles") {
+        let pf = PathBuf::from(pf);
+        c.push(pf.join(r"rustyfiles\current\rustyfiles.exe"));
+        c.push(pf.join(r"rustyfiles\rustyfiles.exe"));
+    }
+    if let Some(pf) = std::env::var_os("ProgramFiles(x86)") {
+        c.push(PathBuf::from(pf).join(r"rustyfiles\rustyfiles.exe"));
+    }
+    // the shell's own registration: App Paths of the exe
+    for key in [
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\rustyfiles.exe",
+        r"HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\rustyfiles.exe",
+    ] {
+        if let Some(p) = reg::get_text(key, "") {
+            c.push(PathBuf::from(p.trim().trim_matches('"')));
+        }
+    }
+    c.into_iter().find(|p| p.is_file())
+}
+
+/// `path` is the RustyFiles executable (the installed one or a copy of it).
+#[must_use]
+pub fn is_rustyfiles(path: &std::path::Path) -> bool {
+    path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))
+}
+
+/// Installed rust-explorer while it replaces Windows Explorer (the `ReplaceExplorer` switch of rs-shell).
+#[must_use]
+pub fn replacing_explorer() -> Option<PathBuf> {
     (reg::get_dword(r"HKCU\Software\rs-shell", "ReplaceExplorer") == Some(1)).then(|| installed(r"rust-explorer\rust-explorer.exe")).flatten()
 }
 
-/// "Show in folder": opens `path`'s folder with the file selected in the installed rust-explorer, else in Windows Explorer.
+/// The file manager that Explorer's own entry points (its pin on the bar, its command lines, folders) are handed to:
+/// RustyFiles when it is installed (the user's chosen file manager), else rust-explorer while it replaces Explorer.
+/// None while neither.
+#[must_use]
+pub fn replacement_file_manager() -> Option<PathBuf> {
+    rustyfiles().or_else(replacing_explorer)
+}
+
+/// "Show in folder": opens `path`'s folder with the file selected in the installed file manager, else in Windows Explorer.
 pub fn reveal(path: &str) {
+    if let Some(rf) = rustyfiles() {
+        // RustyFiles takes a folder (and selects nothing); `/select,` is Explorer's syntax and rust-explorer's.
+        let folder = std::path::Path::new(path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
+        if proc::spawn_as_user(&rf, std::slice::from_ref(&folder)).is_ok() {
+            return;
+        }
+        let _ = launch::start_as_session_user(&format!("\"{}\" \"{}\"", rf.display(), folder.replace('"', "\\\"")));
+        return;
+    }
     let exe = installed(r"rust-explorer\rust-explorer.exe").unwrap_or_else(proc::system_explorer);
     // With the user's normal token: from an elevated caller (the bar, the task manager) a plain spawn would hand the file manager
     // the admin rights. `spawn_as_user` borrows the token of a normal-rights process of this session; when it cannot, the token of

@@ -322,6 +322,13 @@ pub(crate) fn split_command(cmd: &str) -> Option<(String, String)> {
     exe.to_lowercase().ends_with(".exe").then(|| (exe.to_lowercase(), rest.trim().to_string()))
 }
 
+/// An installed web app (a Chromium PWA): its app id names it (`pwa:...`, `..._crx_...`) or its shortcut starts the browser
+/// with `--app-id=...`. Its own icon is the shortcut's, not the browser's that the exe and the Apps folder return.
+pub(crate) fn is_pwa_link(l: &Link, id: &str) -> bool {
+    let id = id.to_lowercase();
+    id.starts_with("pwa:") || id.contains("_crx_") || l.args.to_lowercase().split_whitespace().any(|a| a == "--app-id" || a.starts_with("--app-id="))
+}
+
 /// "path,index" -> the path, when the index is the first icon (the shell is asked for a file's icon, not for the n-th).
 fn icon_file(icon: &str) -> Option<String> {
     let (path, idx) = icon.rsplit_once(',').map_or((icon, "0"), |(p, i)| (p, i.trim()));
@@ -384,6 +391,8 @@ fn resolve_app(w: &Window, known: &Known, ident: &dyn Fn(&str) -> Ident) -> Reso
         if let Some(l) = known.links.iter().find(|l| l.aumid.eq_ignore_ascii_case(id)) {
             // a shortcut with no exe of its own (a Store app's) is started by its id
             let r = from_link(l, Via::Aumid);
+            // an installed web app (Chromium PWA): the browser exe gives the browser's icon; its shortcut names the app's own
+            let r = if is_pwa_link(l, id) { Resolved { icon_from: l.path.clone(), named_icon: true, ..r } } else { r };
             return if l.target.is_empty() { Resolved { launch: Launch::Aumid(id.clone()), exe: own.exe.clone(), ..r } } else { r };
         }
         if let Some(s) = known.store.iter().find(|s| s.id.eq_ignore_ascii_case(id)) {
@@ -874,6 +883,20 @@ mod tests {
         let r = resolve(&win(vec![p(exe, Some("--profile x --profile-directory=Work --auth=zzz"))]), &known(vec![]), &product);
         assert_eq!(r.launch, Launch::Exe { exe: exe.into(), args: "--profile-directory=Work".into() });
         assert_eq!(resolve(&win(vec![p(exe, Some("--profile x"))]), &known(vec![]), &product).args, "");
+    }
+
+    #[test]
+    fn a_pwa_window_whose_aumid_matches_a_shortcut_wears_the_shortcuts_own_icon() {
+        let chrome = r"c:\program files\google\chrome\application\chrome.exe";
+        let mut l = link("Mail", chrome, "--app-id=abcdefghijklmnop");
+        l.aumid = "pwa:abcdefghijklmnop".into();
+        let mut w = win(vec![p(chrome, Some("--app-id=abcdefghijklmnop"))]);
+        w.aumid = "pwa:abcdefghijklmnop".into();
+        let r = resolve(&w, &known(vec![l.clone()]), &product);
+        assert_eq!((r.via, r.icon_from.as_str(), r.named_icon), (Via::Aumid, r"c:\sm\Mail.lnk", true));
+        assert!(is_pwa_link(&l, &w.aumid));
+        let plain = link("Chrome", chrome, "");
+        assert!(!is_pwa_link(&plain, "chrome"));
     }
 
     #[test]

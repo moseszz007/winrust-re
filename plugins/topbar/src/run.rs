@@ -33,6 +33,8 @@ static ALT_SPACE_HELD: AtomicBool = AtomicBool::new(false);
 /// Ctrl+Alt+W / Ctrl+Alt+T was taken: its key repeat must not tile or open a terminal again, and its release is swallowed too.
 static TILE_KEY_DOWN: AtomicBool = AtomicBool::new(false);
 static TERM_KEY_DOWN: AtomicBool = AtomicBool::new(false);
+/// Ctrl+Shift+Esc opened Argus: its release is swallowed too, so Windows' own Task Manager does not start on it as well.
+static ARGUS_ESC_DOWN: AtomicBool = AtomicBool::new(false);
 
 /// What the hook's Ctrl+Alt keys ask the bar for: the `wp` of `TILE_WINDOWS`.
 pub(crate) const CTRL_ALT_W: WPARAM = 0;
@@ -125,6 +127,20 @@ pub(crate) unsafe extern "system" fn kb_hook(n: i32, w: WPARAM, l: LPARAM) -> LR
                 } else if let Some(wp) = ctrl_alt_key(k.vkCode, held(VK_CONTROL), held(VK_LMENU), held(VK_SHIFT), held(VK_LWIN) || held(VK_RWIN)) {
                     if !taken.swap(true, Relaxed) {
                         PostMessageW(BAR.load(Relaxed) as HWND, TILE_WINDOWS, wp, 0);
+                    }
+                    return 1;
+                }
+            }
+            // Ctrl+Shift+Esc: with Argus installed it opens Argus, whether or not the rtaskmgr-win32 IFEO redirect is set.
+            // Without it the chord is left to Windows (and the redirect, when there is one).
+            if k.vkCode == VK_ESCAPE as u32 && held(VK_CONTROL) && held(VK_SHIFT) && !held(VK_MENU) && !(held(VK_LWIN) || held(VK_RWIN)) {
+                if !down0 {
+                    if ARGUS_ESC_DOWN.swap(false, Relaxed) {
+                        return 1;
+                    }
+                } else if argus::exe().is_some() {
+                    if !ARGUS_ESC_DOWN.swap(true, Relaxed) {
+                        std::thread::spawn(|| unsafe { argus::open(); });
                     }
                     return 1;
                 }

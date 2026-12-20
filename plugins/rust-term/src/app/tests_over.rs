@@ -1,4 +1,5 @@
 //! The command palette and the shell picker without a window: they open, take every key, narrow, run what is picked and close.
+use winrust_common::{t, tf};
 use winrust_ui::core::App;
 use winrust_ui::frame::{Button, Cx};
 
@@ -29,7 +30,17 @@ fn ctrl_shift_p_opens_the_palette_with_the_designs_commands_first() {
     assert!(matches!(w.t.over, Some(Over::Palette(_))));
     assert_eq!(
         &labels(&w)[..9],
-        ["New tab", "Split pane right", "Find in output", "Clear the screen", "Search history", "Bigger text", "Smaller text", "Close pane", "New tab: PowerShell 7"]
+        [
+            t!("Новая вкладка", "New tab", ja: "新しいタブ", pt: "Nova aba", zh: "新建标签页"),
+            t!("Разделить панель вправо", "Split pane right", ja: "ペインを右に分割", pt: "Dividir painel à direita", zh: "向右拆分窗格"),
+            t!("Найти в выводе", "Find in output", ja: "出力を検索", pt: "Localizar na saída", zh: "在输出中查找"),
+            t!("Очистить экран", "Clear the screen", ja: "画面をクリア", pt: "Limpar a tela", zh: "清除屏幕"),
+            t!("Поиск по истории", "Search history", ja: "履歴を検索", pt: "Pesquisar histórico", zh: "搜索历史记录"),
+            t!("Увеличить текст", "Bigger text", ja: "文字を大きく", pt: "Aumentar texto", zh: "放大文字"),
+            t!("Уменьшить текст", "Smaller text", ja: "文字を小さく", pt: "Diminuir texto", zh: "缩小文字"),
+            t!("Закрыть панель", "Close pane", ja: "ペインを閉じる", pt: "Fechar painel", zh: "关闭窗格"),
+            t!("Новая вкладка: PowerShell 7", "New tab: PowerShell 7", ja: "新しいタブ: PowerShell 7", pt: "Nova aba: PowerShell 7", zh: "新建标签页：PowerShell 7"),
+        ]
     );
     assert!(w.key('P' as u32, true, true), "the same keys close it");
     assert!(w.t.over.is_none());
@@ -39,8 +50,8 @@ fn ctrl_shift_p_opens_the_palette_with_the_designs_commands_first() {
 fn what_is_typed_narrows_the_list_and_enter_runs_the_first_row() {
     let mut w = ready();
     w.t.run(Action::Palette, &mut Cx::default());
-    w.t.type_text("split", &mut Cx::default());
-    assert_eq!(labels(&w), ["Split pane right"]);
+    w.t.type_text(t!("разделить", "split", ja: "分割", pt: "dividir", zh: "拆分"), &mut Cx::default());
+    assert_eq!(labels(&w), [t!("Разделить панель вправо", "Split pane right", ja: "ペインを右に分割", pt: "Dividir painel à direita", zh: "向右拆分窗格")]);
     assert!(w.t.tabs[0].composer.is_empty(), "the composer does not get what is typed");
     assert!(w.key(VK_RETURN, false, false));
     assert!(w.t.over.is_none());
@@ -64,7 +75,7 @@ fn the_arrows_wrap_round_and_escape_closes_without_running_anything() {
 fn find_from_the_palette_gives_the_find_bar_the_keys() {
     let mut w = ready();
     w.t.run(Action::Palette, &mut Cx::default());
-    w.t.type_text("find", &mut Cx::default());
+    w.t.type_text(t!("найти", "find", ja: "検索", pt: "localizar", zh: "查找"), &mut Cx::default());
     w.key(VK_RETURN, false, false);
     assert!(w.t.over.is_none() && w.t.finding());
 }
@@ -73,11 +84,11 @@ fn find_from_the_palette_gives_the_find_bar_the_keys() {
 fn a_shell_made_the_default_opens_new_tabs_and_is_not_offered_again() {
     let mut w = ready();
     w.t.run(Action::Palette, &mut Cx::default());
-    assert!(!labels(&w).contains(&"Make default: PowerShell 7".to_owned()), "it is the default already");
-    w.t.type_text("default: command", &mut Cx::default());
+    assert!(!labels(&w).contains(&tf!("Сделать оболочкой по умолчанию: {}", "Make default: {}", ja: "既定に設定: {}", pt: "Tornar padrão: {}", zh: "设为默认：{}", "PowerShell 7")), "it is the default already");
+    w.t.type_text(t!("по умолчанию: command", "default: command", ja: "既定: command", pt: "padrão: command", zh: "默认: command"), &mut Cx::default());
     let mut cx = Cx::default();
     w.t.press(VK_RETURN, false, false, false, &mut cx);
-    assert_eq!(toasts(&cx), ["Command Prompt opens in new tabs"]);
+    assert_eq!(toasts(&cx), [tf!("{} открывается в новых вкладках", "{} opens in new tabs", ja: "{} が新しいタブで開きます", pt: "{} abre em novas abas", zh: "{} 将在新标签页中打开", "Command Prompt")]);
     w.t.run(Action::NewTab(None), &mut Cx::default());
     assert_eq!(w.t.tabs[1].profile.short, "cmd");
 }
@@ -100,14 +111,17 @@ fn the_list_offers_what_the_window_can_do_now() {
     let mut w = ready();
     w.t.run(Action::Palette, &mut Cx::default());
     let l = labels(&w);
-    assert!(!l.iter().any(|s| s == "Next pane" || s == "Start the shell again" || s == "Next tab"));
+    let next_pane = t!("Следующая панель", "Next pane", ja: "次のペイン", pt: "Próximo painel", zh: "下一个窗格");
+    let start_again = t!("Запустить оболочку снова", "Start the shell again", ja: "シェルを再起動", pt: "Iniciar o shell novamente", zh: "重新启动 shell");
+    let next_tab = t!("Следующая вкладка", "Next tab", ja: "次のタブ", pt: "Próxima aba", zh: "下一个标签页");
+    assert!(!l.iter().any(|s| s == next_pane || s == start_again || s == next_tab));
     w.t.over = None;
     w.t.run(Action::Split, &mut Cx::default());
     w.t.open_tab(None, None, &mut Cx::default());
     w.t.go_tab(0, &mut Cx::default());
     w.t.run(Action::Palette, &mut Cx::default());
     let l = labels(&w);
-    assert!(l.iter().any(|s| s == "Next pane") && l.iter().any(|s| s == "Next tab"));
+    assert!(l.iter().any(|s| s == next_pane) && l.iter().any(|s| s == next_tab));
 }
 
 #[test]

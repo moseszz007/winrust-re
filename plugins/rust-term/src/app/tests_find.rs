@@ -1,5 +1,6 @@
 //! Find in output without a window: what is looked through (the output of the blocks, the live grid with its history), how the current
 //! match moves and is brought into view, who has the keys while the bar is open.
+use winrust_common::{t, tf};
 use winrust_ui::core::App;
 use winrust_ui::frame::{Button, Cx};
 
@@ -32,7 +33,7 @@ fn ctrl_f_opens_the_bar_and_what_is_typed_is_looked_for_in_the_output_of_the_blo
     assert!(w.t.tabs[0].composer.is_empty(), "the field has the keys, not the composer");
     // the folder line's branch and the commands are not output: two in git status, one in MAIN street (any case)
     assert_eq!(find(&w).hits.len(), 3);
-    assert_eq!(find(&w).count(), ("1 of 3".to_owned(), false));
+    assert_eq!(find(&w).count(), (tf!("{} из {}", "{} of {}", ja: "{} / {}", pt: "{} de {}", zh: "{} / {}", 1, 3), false));
     let rows = w.t.rows_now();
     assert_eq!((find(&w).hits[0].key, find(&w).hits[0].start, find(&w).hits[0].end), (rows[0].key, 10, 14));
     assert_eq!(find(&w).hits[2].key, rows[1].key);
@@ -44,12 +45,13 @@ fn enter_and_shift_enter_go_through_the_matches_and_wrap_round() {
     w.t.run(Action::Find, &mut Cx::default());
     w.t.type_text("main", &mut Cx::default());
     assert!(w.key(VK_RETURN, false, false));
-    assert_eq!(find(&w).count().0, "2 of 3");
+    let count_of = |a: usize, b: usize| tf!("{} из {}", "{} of {}", ja: "{} / {}", pt: "{} de {}", zh: "{} / {}", a, b);
+    assert_eq!(find(&w).count().0, count_of(2, 3));
     w.key(VK_RETURN, false, false);
     w.key(VK_RETURN, false, false);
-    assert_eq!(find(&w).count().0, "1 of 3", "past the last is the first");
+    assert_eq!(find(&w).count().0, count_of(1, 3), "past the last is the first");
     w.key(VK_RETURN, false, true);
-    assert_eq!(find(&w).count().0, "3 of 3", "Shift+Enter goes back");
+    assert_eq!(find(&w).count().0, count_of(3, 3), "Shift+Enter goes back");
     assert!(w.t.tabs[0].flow.reveal_line.is_some(), "the blocks bring it to the middle at the next frame");
     assert!(w.written(0).ends_with("echo main\r"), "Enter in the bar runs nothing");
 }
@@ -59,7 +61,7 @@ fn text_that_is_nowhere_says_so_in_red() {
     let mut w = blocks();
     w.t.run(Action::Find, &mut Cx::default());
     w.t.type_text("tokio", &mut Cx::default());
-    assert_eq!(find(&w).count(), ("No results".to_owned(), true));
+    assert_eq!(find(&w).count(), (t!("Ничего не найдено", "No results", ja: "結果なし", pt: "Sem resultados", zh: "无结果").to_owned(), true));
     let mut w2 = blocks();
     w2.t.run(Action::Find, &mut Cx::default());
     assert_eq!(find(&w2).count(), (String::new(), false), "an empty field says nothing");

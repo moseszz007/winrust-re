@@ -90,7 +90,7 @@ fn is_windows_settings(aumid: &str) -> bool {
 }
 
 /// Starts a Store app by its app id. false = it did not start (the caller falls back to explorer).
-unsafe fn activate_app(aumid: &str) -> bool {
+pub(crate) unsafe fn activate_app(aumid: &str) -> bool {
     use windows::Win32::UI::Shell::{ACTIVATEOPTIONS, ApplicationActivationManager, IApplicationActivationManager};
     CoCreateInstance::<_, IApplicationActivationManager>(&ApplicationActivationManager, None, CLSCTX_ALL)
         .and_then(|m| m.ActivateApplication(PCWSTR(wide(aumid).as_ptr()), PCWSTR::null(), ACTIVATEOPTIONS(0)))

@@ -524,6 +524,13 @@ impl qp::Host for Live {
         cx.close();
     }
 
+    fn mixer(&mut self, _cx: &mut ui::panel::Cx) {
+        // the mixer takes the quick settings' place at the same edge of the screen, under the same bar button
+        if let Some(a) = ui::panel::anchor() {
+            ui::panel::open(Box::new(ui::mixer_panel::MixerPanel::new(a.side)), a);
+        }
+    }
+
     fn wifi_open(&mut self) {
         self.wifi_scan();
         NOTE.set(String::new());
@@ -679,6 +686,22 @@ pub(crate) unsafe fn wifi_toggle() {
     } else {
         ui::panel::toggle(ui::panel::Id::Qs, make);
     }
+}
+
+/// A click on "Weather" in the clock's menu: the weather panel opens over the clock button, or closes.
+pub(crate) unsafe fn weather_toggle() {
+    ui::panel::toggle(ui::panel::Id::Weather, || {
+        let a = anchor(CLOCK)?;
+        Some((Box::new(ui::weather_panel::WeatherPanel::new(a.side)), a))
+    });
+}
+
+/// A right click on the battery: the wireless devices' charge panel over the battery button, or closes.
+pub(crate) unsafe fn wireless_toggle() {
+    ui::panel::toggle(ui::panel::Id::Wireless, || {
+        let a = anchor(BAT_I)?;
+        Some((Box::new(ui::wireless_panel::WirelessPanel::new(a.side)), a))
+    });
 }
 
 /// The calendar with the notification centre, if it is not open (a click on a pop-up opens it).

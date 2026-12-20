@@ -19,7 +19,7 @@ use winrust_ui::{
         scroll_model::Scroll,
     },
 };
-use winrust_common::mft::ROOT;
+use winrust_common::{mft::ROOT, t, tf};
 
 use crate::{
     backend::{Backend, DriveInfo},
@@ -244,7 +244,12 @@ pub struct Disk {
 
 fn columns() -> Columns {
     let col = |t: &str, w: f32, min: f32, right: bool| Col { title: t.into(), w, min, align_right: right };
-    Columns::new(vec![col("Name", 0.0, 160.0, false), col("Share of this folder", 236.0, 120.0, false), col("Size", 108.0, 60.0, true), col("Items", 80.0, 56.0, true)])
+    Columns::new(vec![
+        col(t!("Имя", "Name", ja: "名前", pt: "Nome", zh: "名称"), 0.0, 160.0, false),
+        col(t!("Доля этой папки", "Share of this folder", ja: "このフォルダーの割合", pt: "Participação nesta pasta", zh: "占此文件夹的比例"), 236.0, 120.0, false),
+        col(t!("Размер", "Size", ja: "サイズ", pt: "Tamanho", zh: "大小"), 108.0, 60.0, true),
+        col(t!("Элементы", "Items", ja: "項目", pt: "Itens", zh: "项目"), 80.0, 56.0, true),
+    ])
 }
 
 impl Disk {
@@ -534,7 +539,8 @@ impl Disk {
                             self.data = Some(*d);
                             self.data_gen += 1;
                             self.phase = Phase::Ready;
-                            self.scanned_in = Some(format!("{secs:.1} s"));
+                            let secs_text = if winrust_common::dot!() { format!("{secs:.1}") } else { format!("{secs:.1}").replace('.', ",") };
+                            self.scanned_in = Some(tf!("{} с", "{} s", ja: "{} 秒", pt: "{} s", zh: "{} 秒", secs_text));
                             self.nav = Nav::new();
                             self.fresh = true;
                         }
@@ -638,9 +644,30 @@ impl Disk {
         }
         let name = d.name(id).to_string();
         let refused = match crate::delete::refusal(std::path::Path::new(&d.path(id))) {
-            Some(crate::delete::Refusal::Protected) => Some(format!("Windows needs {name}: it isn’t deleted from here")),
-            Some(crate::delete::Refusal::Incomplete) => Some(format!("The path of {name} is incomplete (the scan lost a folder on the way): it isn’t deleted from here")),
-            None if !d.can_remove(id) => Some(format!("The records of {name} don’t add up (the scan is damaged): it isn’t deleted from here")),
+            Some(crate::delete::Refusal::Protected) => Some(tf!(
+                "Windows нужен {}: отсюда это не удаляется",
+                "Windows needs {}: it isn’t deleted from here",
+                ja: "{} は Windows が必要とするため、ここからは削除されません",
+                pt: "O Windows precisa de {}: não é excluído daqui",
+                zh: "Windows 需要 {}：不能从此处删除",
+                name
+            )),
+            Some(crate::delete::Refusal::Incomplete) => Some(tf!(
+                "Путь к {} неполный (при сканировании потеряна папка по пути): отсюда это не удаляется",
+                "The path of {} is incomplete (the scan lost a folder on the way): it isn’t deleted from here",
+                ja: "{} のパスが不完全です（スキャン中に途中のフォルダーが見つかりませんでした）: ここからは削除されません",
+                pt: "O caminho de {} está incompleto (a verificação perdeu uma pasta no caminho): não é excluído daqui",
+                zh: "{} 的路径不完整（扫描过程中丢失了一个文件夹）：不能从此处删除",
+                name
+            )),
+            None if !d.can_remove(id) => Some(tf!(
+                "Записи {} не сходятся (сканирование повреждено): отсюда это не удаляется",
+                "The records of {} don’t add up (the scan is damaged): it isn’t deleted from here",
+                ja: "{} のレコードが整合しません（スキャンが破損しています）: ここからは削除されません",
+                pt: "Os registros de {} não conferem (a verificação está danificada): não é excluído daqui",
+                zh: "{} 的记录不一致（扫描已损坏）：不能从此处删除",
+                name
+            )),
             None => None,
         };
         if let Some(text) = refused {
@@ -670,7 +697,7 @@ impl Disk {
                 self.sel = None;
                 self.zoom = Some(Zoom::Fade);
                 self.zoom_serial += 1;
-                self.say(format!("{} moved to the Recycle Bin", dlg.name), true, true);
+                self.say(tf!("{} перемещено в Корзину", "{} moved to the Recycle Bin", ja: "{} をごみ箱に移動しました", pt: "{} movido para a Lixeira", zh: "{} 已移至回收站", dlg.name), true, true);
                 let due = Instant::now() + Duration::from_millis(self.bin_delay_ms);
                 self.pending = Some(Pending { removed, path, name: dlg.name, due });
                 cx.wake_in(self.bin_delay_ms as u32 + 50);
@@ -726,9 +753,9 @@ impl Disk {
                         self.zoom = Some(Zoom::Fade);
                         self.zoom_serial += 1;
                     }
-                    self.say(format!("{} freed · {} deleted", human(j.size), j.name), false, true);
+                    self.say(tf!("Освобождено {} · {} удалено", "{} freed · {} deleted", ja: "{} を解放 · {} を削除", pt: "{} liberados · {} excluído", zh: "已释放 {} · 已删除 {}", human(j.size), j.name), false, true);
                 }
-                Err(e) => self.say(format!("Couldn’t delete {}: {e}", j.name), false, false),
+                Err(e) => self.say(tf!("Не удалось удалить {}: {}", "Couldn’t delete {}: {}", ja: "{} を削除できませんでした: {}", pt: "Não foi possível excluir {}: {}", zh: "无法删除 {}：{}", j.name, e), false, false),
             }
             return;
         }
@@ -742,7 +769,7 @@ impl Disk {
                     d.restore(&s.removed);
                     self.data_gen += 1;
                 }
-                self.say(format!("Couldn’t move {} to the Recycle Bin: {e}", s.name), false, false);
+                self.say(tf!("Не удалось переместить {} в Корзину: {}", "Couldn’t move {} to the Recycle Bin: {}", ja: "{} をごみ箱に移動できませんでした: {}", pt: "Não foi possível mover {} para a Lixeira: {}", zh: "无法将 {} 移至回收站：{}", s.name, e), false, false);
             }
         }
     }
@@ -770,12 +797,12 @@ impl Disk {
                 let dir = d.is_dir(id);
                 let mut v = vec![MenuItem::new(d.name(id)).kbd(human(d.size(id))).disabled(true)];
                 if dir {
-                    v.push(item("Open", look::ICON_OPEN, A_OPEN).kbd("Enter"));
+                    v.push(item(t!("Открыть", "Open", ja: "開く", pt: "Abrir", zh: "打开"), look::ICON_OPEN, A_OPEN).kbd("Enter"));
                 }
-                v.push(item("Show in file manager", look::ICON_FOLDER, A_SHOW));
-                v.push(item("Copy path", look::ICON_COPY, A_COPY));
+                v.push(item(t!("Показать в файловом менеджере", "Show in file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示"), look::ICON_FOLDER, A_SHOW));
+                v.push(item(t!("Копировать путь", "Copy path", ja: "パスをコピー", pt: "Copiar caminho", zh: "复制路径"), look::ICON_COPY, A_COPY));
                 v.push(MenuItem::sep());
-                v.push(item("Delete…", look::ICON_TRASH, A_DELETE).kbd("Del").danger());
+                v.push(item(t!("Удалить…", "Delete…", ja: "削除…", pt: "Excluir…", zh: "删除…"), look::ICON_TRASH, A_DELETE).kbd("Del").danger());
                 v
             }
             None => {
@@ -783,9 +810,9 @@ impl Disk {
                 let head = if cur == ROOT { self.cur().map_or_else(String::new, |x| x.label.clone()) } else { d.name(cur).to_string() };
                 vec![
                     MenuItem::new(head).kbd(human(d.size(cur))).disabled(true),
-                    item("Up one level", look::ICON_UP, A_UP).kbd("Backspace").disabled(self.nav.at_root()),
-                    item("Show in file manager", look::ICON_FOLDER, A_SHOW),
-                    item("Scan again", look::ICON_RESCAN, A_RESCAN).kbd("F5"),
+                    item(t!("На уровень выше", "Up one level", ja: "1 つ上の階層へ", pt: "Subir um nível", zh: "上一级"), look::ICON_UP, A_UP).kbd("Backspace").disabled(self.nav.at_root()),
+                    item(t!("Показать в файловом менеджере", "Show in file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示"), look::ICON_FOLDER, A_SHOW),
+                    item(t!("Сканировать снова", "Scan again", ja: "再スキャン", pt: "Verificar novamente", zh: "重新扫描"), look::ICON_RESCAN, A_RESCAN).kbd("F5"),
                 ]
             }
         }
@@ -826,7 +853,7 @@ impl Disk {
             A_COPY => {
                 let p = self.path_of(id.unwrap_or_else(|| self.nav.current()));
                 cx.set_clipboard_text(p);
-                self.say("Path copied", false, true);
+                self.say(t!("Путь скопирован", "Path copied", ja: "パスをコピーしました", pt: "Caminho copiado", zh: "已复制路径"), false, true);
             }
             A_DELETE => {
                 if let Some(i) = id {

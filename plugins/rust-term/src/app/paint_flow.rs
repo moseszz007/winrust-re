@@ -2,13 +2,14 @@
 //! A block is the design's `.blk`: the command in bold with the mark before it, the time and what became of it at the right, the buttons
 //! that appear under the pointer, the output in the colours the program wrote it in, a button for long output and, for a mistyped
 //! command, what it probably was meant to be.
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
 use winrust_ui::widgets::look::{T1, T2, T3, T4, accent};
 use winrust_ui::widgets::scroll::scroll;
 
 use super::backend::{Kind, Profile};
-use super::compose::MENU;
+use super::compose::menu;
 use super::draw::{ID_BLOCK, ID_FLOW, ID_START, spinner};
 use super::flow::{Row, State};
 use super::layout::{self, BLOCK_TOP, BLOCK_X, CMD_MIN, HEAD_H, MARK_COL, MORE_H, Metrics, PAD_SIDE, SUG_H};
@@ -55,9 +56,9 @@ pub fn mark(p: &Profile) -> &'static str {
 /// What a block's pill says, and how it looks: the words, the icon, the plate and the ink.
 fn pill_of(r: &Row) -> Option<(String, &'static str, Rgba, Rgba)> {
     match r.state {
-        State::Failed(code) => Some((format!("Exit {code}"), X_MARK, Rgba::css(229, 72, 77, 0.14), RED)),
-        State::Stopped => Some(("Stopped".to_owned(), PAUSE, ink(0.08), T2)),
-        State::Ok if r.warns > 0 => Some((format!("{} warning{}", r.warns, if r.warns == 1 { "" } else { "s" }), WARN, Rgba::css(242, 204, 107, 0.13), YEL)),
+        State::Failed(code) => Some((tf!("Код выхода {}", "Exit {}", ja: "終了コード {}", pt: "Saída {}", zh: "退出码 {}", code), X_MARK, Rgba::css(229, 72, 77, 0.14), RED)),
+        State::Stopped => Some((t!("Остановлено", "Stopped", ja: "停止", pt: "Interrompido", zh: "已停止").to_owned(), PAUSE, ink(0.08), T2)),
+        State::Ok if r.warns > 0 => Some((tf!("Предупреждения: {}", "Warnings: {}", ja: "警告: {}", pt: "Avisos: {}", zh: "警告：{}", r.warns), WARN, Rgba::css(242, 204, 107, 0.13), YEL)),
         _ => None,
     }
 }
@@ -218,18 +219,20 @@ impl Terminal {
         let kbd_w = kbd_cell.0 * 6.0 + 12.0;
         let pill = pill_of(r);
         let pill_w = pill.as_ref().map(|(t, ..)| c.measure(t, Font::new(12.0, 500)).ceil() + 7.0 + 11.0 + 5.0 + 7.0);
-        let left = if running { right - kbd_w - 8.0 - c.measure("Running", Font::new(12.0, 400)).ceil() - 8.0 - 13.0 } else { right - tw - pill_w.map_or(0.0, |w| w + 8.0) };
+        let running_label = t!("Выполняется", "Running", ja: "実行中", pt: "Em execução", zh: "正在运行");
+        let left = if running { right - kbd_w - 8.0 - c.measure(running_label, Font::new(12.0, 400)).ceil() - 8.0 - 13.0 } else { right - tw - pill_w.map_or(0.0, |w| w + 8.0) };
         // the buttons stand left of that, shown while the block is under the pointer or selected
         let acts_x = left - 10.0 - 3.0 * 26.0 - 2.0 * 2.0;
         let seen = hot.hover.max(f32::from(selected));
         let mut hover = hot.hover;
         let mut act_hot = [0.0f32; 3];
+        let menu = menu();
         if seen > 0.01 {
             for k in 0..3 {
                 let br = Rect::new(acts_x + k as f32 * 28.0, rect.y + BLOCK_TOP, 26.0, 24.0);
                 let h = f.item(id0 + 1 + k as Id, br);
                 f.hand();
-                f.tip(MENU[k].0);
+                f.tip(menu[k].0);
                 act_hot[k] = h.hover;
                 hover = hover.max(h.hover);
             }
@@ -264,7 +267,7 @@ impl Terminal {
             for k in 0..3 {
                 let br = Rect::new(acts_x + k as f32 * 28.0, rect.y + BLOCK_TOP, 26.0, 24.0);
                 c.fill(br, 6.0, ink(0.08 * act_hot[k]));
-                c.icon(MENU[k].1, (br.cx(), br.cy()), 13.0, 2.0, T3.mix(T1, act_hot[k]).fade(shown_acts), 0.0);
+                c.icon(menu[k].1, (br.cx(), br.cy()), 13.0, 2.0, T3.mix(T1, act_hot[k]).fade(shown_acts), 0.0);
             }
         }
 
@@ -273,8 +276,8 @@ impl Terminal {
             let kr = Rect::new(right - kbd_w, cy - 9.0, kbd_w, 18.0);
             c.ring(kr, 5.0, 1.0, ink(0.14));
             mono_line(c, "Ctrl+C", kr.x + 6.0, kr.cy() - kbd_cell.1 / 2.0, kbd_cell, 11.0, false, T3);
-            let lw = c.measure("Running", Font::new(12.0, 400)).ceil();
-            c.text("Running", Rect::new(kr.x - 8.0 - lw, cy - 10.0, lw, 20.0), Font::new(12.0, 400), T2, Align::Start);
+            let lw = c.measure(running_label, Font::new(12.0, 400)).ceil();
+            c.text(running_label, Rect::new(kr.x - 8.0 - lw, cy - 10.0, lw, 20.0), Font::new(12.0, 400), T2, Align::Start);
             spinner(c, f, (kr.x - 8.0 - lw - 8.0 - 6.5, cy), 6.5, 2.2);
         } else {
             c.text(&tail, Rect::new(right - tw, cy - 10.0, tw, 20.0), tail_font, tail_ink(r), Align::Start);
@@ -320,7 +323,11 @@ impl Terminal {
 
         // "Show N more lines"
         if it.button {
-            let label = if it.hidden > 0 { format!("Show {} more lines", it.hidden) } else { "Show less".to_owned() };
+            let label = if it.hidden > 0 {
+                tf!("Показать ещё {} строк", "Show {} more lines", ja: "残り {} 行を表示", pt: "Mostrar mais {} linhas", zh: "显示其余 {} 行", it.hidden)
+            } else {
+                t!("Свернуть", "Show less", ja: "折りたたむ", pt: "Mostrar menos", zh: "收起").to_owned()
+            };
             let font = Font::new(12.0, 400);
             let w = c.measure(&label, font).ceil() + 16.0;
             let br = Rect::new(text_x, rect.y + (it.button_top(cell.1) - it.top), w, MORE_H);
@@ -334,8 +341,9 @@ impl Terminal {
         if let Some(sug) = r.sug.as_deref().filter(|_| it.sug) {
             let y = rect.y + (it.sug_top(cell.1) - it.top);
             let font = Font::new(12.0, 400);
-            let lw = c.measure("Did you mean", font).ceil();
-            c.text("Did you mean", Rect::new(text_x, y, lw, SUG_H), font, T3, Align::Start);
+            let did_you_mean = t!("Возможно, вы имели в виду", "Did you mean", ja: "もしかして", pt: "Você quis dizer", zh: "您的意思是");
+            let lw = c.measure(did_you_mean, font).ceil();
+            c.text(did_you_mean, Rect::new(text_x, y, lw, SUG_H), font, T3, Align::Start);
             let m = c.mono_cell(12.5, 1.0);
             let kw = c.mono_cell(10.5, 1.0).0 * 3.0 + 10.0;
             let w = 10.0 + cells_of(sug) as f32 * m.0 + 8.0 + kw + 6.0;
@@ -367,7 +375,7 @@ impl Terminal {
         c.text(&p.name, Rect::new(x + 38.0, y, 400.0, 20.0), Font::new(13.5, 600), T1, Align::Start);
         c.text(cwd, Rect::new(x + 38.0, y + 20.0, area.w - 100.0, 20.0), Font::new(12.0, 400), T3, Align::Start);
         let ty = y + 40.0 + 10.0;
-        c.text("Start with one of these, or type your own", Rect::new(x, ty, 500.0, 20.0), Font::new(12.0, 400), T3, Align::Start);
+        c.text(t!("Начните с одной из этих команд или введите свою", "Start with one of these, or type your own", ja: "次のいずれかを実行するか、独自のコマンドを入力してください", pt: "Comece com um destes ou digite o seu", zh: "从以下命令开始，或输入您自己的命令"), Rect::new(x, ty, 500.0, 20.0), Font::new(12.0, 400), T3, Align::Start);
         let mut cx = x;
         let chip_cell = c.mono_cell(12.0, 1.0);
         for (i, s) in starters.iter().enumerate().take(4) {

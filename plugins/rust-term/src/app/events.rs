@@ -1,5 +1,6 @@
 //! The window's side of the terminal: the events of `winrust-ui` (pointer, wheel, keys, text, messages of the session threads) become what
 //! the model does. Nothing here knows of an `HWND`.
+use winrust_common::t;
 use winrust_ui::core::App;
 use winrust_ui::frame::{Button, Cx, Frame, Id, Mods};
 use winrust_ui::gfx::{Canvas, Rect};
@@ -26,7 +27,7 @@ pub enum Hook {
 
 impl App for Terminal {
     fn title(&self) -> String {
-        "Terminal".to_owned()
+        t!("Терминал", "Terminal", ja: "ターミナル", pt: "Terminal", zh: "终端").to_owned()
     }
 
     fn caption_height(&self) -> f32 {

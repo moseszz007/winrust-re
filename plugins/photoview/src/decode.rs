@@ -1,6 +1,7 @@
 //! Decodes any picture Windows has a codec for (WIC: JPEG, PNG, GIF, BMP, TIFF; WebP, HEIC and AVIF when the codec is installed) into
 //! premultiplied BGRA, upright by its EXIF orientation: what Direct2D takes as it is. Used on the worker threads of [`crate::decoder`].
 use crate::decoder::{Decoded, Meta, Thumb, palette};
+use winrust_common::{Lang, dot, lang, t, tf};
 use windows::{
     Win32::{
         Foundation::GENERIC_READ,
@@ -106,11 +107,13 @@ pub fn exposure_text(num: u32, den: u32) -> Option<String> {
     }
     let secs = f64::from(num) / f64::from(den);
     Some(if secs < 0.4 {
-        format!("1/{} s", (1.0 / secs).round() as u32)
+        tf!("1/{} с", "1/{} s", ja: "1/{} 秒", pt: "1/{} s", zh: "1/{} 秒", (1.0 / secs).round() as u32)
     } else if secs.fract() < 0.05 {
-        format!("{} s", secs.round() as u32)
+        tf!("{} с", "{} s", ja: "{} 秒", pt: "{} s", zh: "{} 秒", secs.round() as u32)
     } else {
-        format!("{secs:.1} s")
+        let dec = format!("{secs:.1}");
+        let dec = if dot!() { dec } else { dec.replace('.', ",") };
+        tf!("{} с", "{} s", ja: "{} 秒", pt: "{} s", zh: "{} 秒", dec)
     })
 }
 
@@ -121,8 +124,20 @@ pub fn exif_date(s: &str) -> Option<String> {
     let (y, m, day) = (ds.next()??, ds.next()??, ds.next()??);
     let mut ts = t.split(':').map(|n| n.trim().parse::<u32>().ok());
     let (hh, mm) = (ts.next()??, ts.next()??);
-    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].get(m.checked_sub(1)? as usize)?;
-    (y > 0 && (1..=31).contains(&day)).then(|| format!("{month} {day}, {y}, {hh:02}:{mm:02}"))
+    let months = t!(
+        ["янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."],
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        ja: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+        pt: ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."],
+        zh: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+    );
+    let month = months.get(m.checked_sub(1)? as usize).copied()?;
+    (y > 0 && (1..=31).contains(&day)).then(|| match lang!() {
+        Lang::En => format!("{month} {day}, {y}, {hh:02}:{mm:02}"),
+        Lang::Ru => format!("{day} {month} {y} г., {hh:02}:{mm:02}"),
+        Lang::Pt => format!("{day} de {month} de {y}, {hh:02}:{mm:02}"),
+        Lang::Ja | Lang::Zh => format!("{y}年{m}月{day}日 {hh:02}:{mm:02}"),
+    })
 }
 
 /// The whole picture: pixels, size, what its file says about it, the five colours, and the small copy for the ambient light.
@@ -251,12 +266,27 @@ mod tests {
 
     #[test]
     fn exposure_and_dates_read_like_a_camera_writes_them() {
-        assert_eq!(exposure_text(1, 250).as_deref(), Some("1/250 s"));
-        assert_eq!(exposure_text(10, 30).as_deref(), Some("1/3 s"));
-        assert_eq!(exposure_text(5, 10).as_deref(), Some("0.5 s"));
-        assert_eq!(exposure_text(2, 1).as_deref(), Some("2 s"));
+        let frac = |n: u32| tf!("1/{} с", "1/{} s", ja: "1/{} 秒", pt: "1/{} s", zh: "1/{} 秒", n);
+        let secs = |v: &str| tf!("{} с", "{} s", ja: "{} 秒", pt: "{} s", zh: "{} 秒", v);
+        let want = frac(250);
+        assert_eq!(exposure_text(1, 250).as_deref(), Some(want.as_str()));
+        let want = frac(3);
+        assert_eq!(exposure_text(10, 30).as_deref(), Some(want.as_str()));
+        let half = if dot!() { "0.5" } else { "0,5" };
+        let want = secs(half);
+        assert_eq!(exposure_text(5, 10).as_deref(), Some(want.as_str()));
+        let want = secs("2");
+        assert_eq!(exposure_text(2, 1).as_deref(), Some(want.as_str()));
         assert_eq!(exposure_text(0, 1), None);
-        assert_eq!(exif_date("2026:11:12 23:41:07").as_deref(), Some("Nov 12, 2026, 23:41"));
+        let months = t!(
+            ["янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."],
+            ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+            ja: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+            pt: ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."],
+            zh: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+        );
+        let want = format!("12 {} 2026 г., 23:41", months[10]);
+        assert_eq!(exif_date("2026:11:12 23:41:07").as_deref(), Some(want.as_str()));
         assert_eq!(exif_date("0000:00:00 00:00:00"), None);
         assert_eq!(exif_date("yesterday"), None);
     }

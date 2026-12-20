@@ -42,6 +42,11 @@ fn main() {
             fs::write(out, hex(k.verifying_key().as_bytes()) + "\n").unwrap_or_else(|e| fail(&e.to_string()));
             println!("private key: {} (back it up offline)\npublic key: {out}", p.display());
         }
+        ["public", out] => {
+            let k = load().verifying_key();
+            fs::write(out, hex(k.as_bytes()) + "\n").unwrap_or_else(|e| fail(&e.to_string()));
+            println!("public key: {out}");
+        }
         ["sign", file, out] => {
             let data = fs::read(file).unwrap_or_else(|e| fail(&format!("{file}: {e}")));
             fs::write(out, hex(&load().sign(&data).to_bytes()) + "\n").unwrap_or_else(|e| fail(&e.to_string()));

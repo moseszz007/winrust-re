@@ -1,5 +1,6 @@
 //! Painting the composer: the card at the bottom of a pane (the shell's chip, the folder, the branch with its changed files, the hint,
 //! the input line with its caret and the grey suggestion) and the popup of completions or history over it. The design's `.inwrap`.
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Cursor, Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
 use winrust_ui::widgets::look::{T1, T2, T3, T4, accent};
@@ -118,25 +119,25 @@ impl Terminal {
         let mono = c.mono_cell(11.5, 1.0);
         let mut x = chip_r.x + chip_r.w + 8.0;
         let right = row1.x + row1.w;
-        let typing_to = k.waiting.as_deref().filter(|_| k.takeover).map(|cmd| format!("Typing goes to {}", cmd.split_whitespace().next().unwrap_or(cmd)));
+        let typing_to = k.waiting.as_deref().filter(|_| k.takeover).map(|cmd| tf!("Ввод передаётся в {}", "Typing goes to {}", ja: "入力先: {}", pt: "Digitação vai para {}", zh: "输入发送至 {}", cmd.split_whitespace().next().unwrap_or(cmd)));
         let hint = if k.split || !self.settings.hints {
             ""
         } else if k.ended.is_some() {
-            "Ctrl+Shift+W closes the tab"
+            t!("Ctrl+Shift+W закрывает вкладку", "Ctrl+Shift+W closes the tab", ja: "Ctrl+Shift+W でタブを閉じる", pt: "Ctrl+Shift+W fecha a aba", zh: "Ctrl+Shift+W 关闭标签页")
         } else if let Some(t) = typing_to.as_deref() {
             t
         } else if k.waiting.is_some() || k.pop.is_some() {
             ""
         } else if k.selected && k.text.is_empty() {
-            "Enter runs it again \u{b7} Esc lets go"
+            t!("Enter запускает снова \u{b7} Esc снимает выделение", "Enter runs it again \u{b7} Esc lets go", ja: "Enter で再実行 \u{b7} Esc で選択解除", pt: "Enter executa novamente \u{b7} Esc solta", zh: "Enter 再次运行 \u{b7} Esc 取消选择")
         } else if k.ghost.is_some() {
-            "\u{2192} accepts the suggestion"
+            t!("\u{2192} принимает подсказку", "\u{2192} accepts the suggestion", ja: "\u{2192} で候補を採用", pt: "\u{2192} aceita a sugestão", zh: "\u{2192} 接受建议")
         } else if !k.text.is_empty() {
-            "Enter runs"
+            t!("Enter запускает", "Enter runs", ja: "Enter で実行", pt: "Enter executa", zh: "Enter 运行")
         } else if k.blocks > 0 {
-            "Tab completes \u{b7} \u{2191} history \u{b7} Ctrl+R search"
+            t!("Tab дополняет \u{b7} \u{2191} история \u{b7} Ctrl+R поиск", "Tab completes \u{b7} \u{2191} history \u{b7} Ctrl+R search", ja: "Tab で補完 \u{b7} \u{2191} 履歴 \u{b7} Ctrl+R 検索", pt: "Tab completa \u{b7} \u{2191} histórico \u{b7} Ctrl+R pesquisar", zh: "Tab 补全 \u{b7} \u{2191} 历史记录 \u{b7} Ctrl+R 搜索")
         } else {
-            "Type help to see what works here"
+            t!("Введите help, чтобы увидеть, что здесь работает", "Type help to see what works here", ja: "help と入力すると、ここで使えるコマンドが表示されます", pt: "Digite help para ver o que funciona aqui", zh: "输入 help 查看此处可用的功能")
         };
         let hint_font = Font::new(11.5, 400);
         let hw = if hint.is_empty() { 0.0 } else { c.measure(hint, hint_font).ceil() };
@@ -180,14 +181,14 @@ impl Terminal {
         c.clipped(input, |c| {
             if k.text.is_empty() {
                 let ph = if let Some(code) = k.ended {
-                    let how = if code == 0 { String::new() } else { format!(" with exit {code}") };
-                    format!("{} ended{how} \u{b7} Enter starts it again", k.profile.name)
+                    let how = if code == 0 { String::new() } else { tf!(" с кодом {}", " with exit {}", ja: " (終了コード {})", pt: " com saída {}", zh: "，退出码 {}", code) };
+                    tf!("{} завершена{} \u{b7} Enter запускает снова", "{} ended{} \u{b7} Enter starts it again", ja: "{} は終了しました{} \u{b7} Enter で再起動", pt: "{} encerrado{} \u{b7} Enter inicia novamente", zh: "{} 已结束{} \u{b7} Enter 重新启动", k.profile.name, how)
                 } else if let Some(cmd) = &k.waiting {
-                    format!("Waiting for {cmd} to finish")
+                    tf!("Ожидание завершения {}", "Waiting for {} to finish", ja: "{} の終了を待機中", pt: "Aguardando {} terminar", zh: "正在等待 {} 完成", cmd)
                 } else if k.starting {
-                    format!("Starting {}\u{2026}", k.profile.name)
+                    tf!("Запуск {}\u{2026}", "Starting {}\u{2026}", ja: "{} を起動中\u{2026}", pt: "Iniciando {}\u{2026}", zh: "正在启动 {}\u{2026}", k.profile.name)
                 } else {
-                    "Type a command".to_owned()
+                    t!("Введите команду", "Type a command", ja: "コマンドを入力", pt: "Digite um comando", zh: "输入命令").to_owned()
                 };
                 mono_line(c, &ph, input.x, y, cell, px, false, T4);
             } else {
@@ -238,8 +239,8 @@ impl Terminal {
         plate(c, r, 12.0, &POP_EDGE);
         f.item(ID_POP - 1, r);
         let (title, hint) = match p.kind {
-            PopKind::History => ("History", "\u{2191}\u{2193} \u{b7} Enter to run"),
-            PopKind::Completions => ("Completions", "Tab \u{b7} \u{2191}\u{2193} \u{b7} Enter"),
+            PopKind::History => (t!("История", "History", ja: "履歴", pt: "Histórico", zh: "历史记录"), t!("\u{2191}\u{2193} \u{b7} Enter — запустить", "\u{2191}\u{2193} \u{b7} Enter to run", ja: "\u{2191}\u{2193} \u{b7} Enter で実行", pt: "\u{2191}\u{2193} \u{b7} Enter para executar", zh: "\u{2191}\u{2193} \u{b7} Enter 运行")),
+            PopKind::Completions => (t!("Дополнения", "Completions", ja: "補完候補", pt: "Conclusões", zh: "补全"), "Tab \u{b7} \u{2191}\u{2193} \u{b7} Enter"),
         };
         c.text(title, Rect::new(r.x + 14.0, r.y + 8.0, 200.0, 14.0), Font::new(11.5, 400), T3, Align::Start);
         let mono11 = c.mono_cell(11.0, 1.0);

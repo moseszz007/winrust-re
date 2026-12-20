@@ -63,7 +63,7 @@ pub(crate) unsafe fn jump_list(h: i32) {
     };
     let stem = std::path::Path::new(&lnk).file_stem().unwrap_or_default().to_string_lossy().to_string();
     let name: String = match (&app, lnk.is_empty()) {
-        _ if manager => file_manager::NAME.into(), // Explorer's pin and rust-explorer's are one button, named for what opens
+        _ if manager => file_manager::name().into(), // Explorer's pin and the file manager's are one button, named for what opens
         (Some(a), true) => a.name.clone(),
         (None, true) => appid::stem_title(&exe),
         _ => stem.chars().take(1).flat_map(char::to_uppercase).chain(stem.chars().skip(1)).collect(),

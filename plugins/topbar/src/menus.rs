@@ -14,6 +14,7 @@ const CHART: &str = "M4 20V4M4 20h16M8 16l3-4 3 2 5-7";
 const BROOM: &str = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6";
 const CALENDAR: &str = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
 const BELL: &str = "M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4";
+const WEATHER: &str = "M17.5 18a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.2 11.1 3.5 3.5 0 0 0 6.5 18z";
 pub(crate) const LOCK: &str = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3";
 pub(crate) const MOON: &str = "M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z";
 const CLOSE_BAR: &str = "M7 7l10 10M17 7L7 17";
@@ -89,6 +90,7 @@ pub(crate) fn bar_menu_items(kind: &str) -> (Vec<Item>, f32) {
     match kind {
         "clock" => (
             vec![
+                Item::new(WEATHER, t!("Погода", "Weather", ja: "天気", pt: "Clima", zh: "天气")).rule(),
                 Item::new(CALENDAR, t!("Настройка даты и времени", "Adjust date and time", ja: "日付と時刻を調整する", pt: "Ajustar data e hora", zh: "调整日期和时间")),
                 Item::new(BELL, t!("Параметры уведомлений", "Notification settings", ja: "通知の設定", pt: "Configurações de notificação", zh: "通知设置")),
             ],
@@ -100,11 +102,13 @@ pub(crate) fn bar_menu_items(kind: &str) -> (Vec<Item>, f32) {
 
 /// What a row of the clock's menu does.
 unsafe fn pick_clock(i: usize) {
-    if i == 0 {
-        // the classic applet opens at once with or without Explorer; the Settings page needs Explorer started first
-        let _ = Command::new("control.exe").arg("timedate.cpl").creation_flags(NO_WINDOW).spawn();
-    } else {
-        open(&wide("ms-settings:notifications"));
+    match i {
+        0 => weather_toggle(),
+        1 => {
+            // the classic applet opens at once with or without Explorer; the Settings page needs Explorer started first
+            let _ = Command::new("control.exe").arg("timedate.cpl").creation_flags(NO_WINDOW).spawn();
+        }
+        _ => open(&wide("ms-settings:notifications")),
     }
 }
 
@@ -119,8 +123,8 @@ unsafe fn ctx_act(a: Act) {
             i18n::style::set_bar_opacity(next_opacity(i18n::style::bar_opacity()));
             relook();
         }
-        // with rtaskmgr-win32 installed this is our task manager; a full path because explorer.exe does not search PATH
-        Act::TaskManager => open(&wide(&format!(r"{}\System32\taskmgr.exe", std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))),
+        // with rtaskmgr-win32 installed this is our task manager; with Argus installed, Argus opens instead
+        Act::TaskManager => argus::open_task_manager(),
         Act::Terminal => open_terminal(None),
         Act::Disk => open_disk(),
         Act::Cleaner => open_cleaner(),
@@ -316,8 +320,8 @@ unsafe fn act(what: Do) {
         Do::Hibernate => _ = Command::new("shutdown.exe").arg("/h").creation_flags(NO_WINDOW).spawn(),
         Do::Restart => power_click(POW_R), // asks first, like the bar's own button
         Do::Shutdown => power_click(POW_S),
-        // with rtaskmgr-win32 installed this is our task manager; a full path because explorer.exe does not search PATH
-        Do::TaskManager => open(&wide(&format!(r"{}\System32\taskmgr.exe", std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))),
+        // with rtaskmgr-win32 installed this is our task manager; with Argus installed, Argus opens instead
+        Do::TaskManager => argus::open_task_manager(),
         Do::Explorer => open(&wide("shell:MyComputerFolder")),
         Do::Nothing => {}
     }
@@ -342,12 +346,16 @@ fn line(icon: &'static str, label: &str, mn: char, keys: &'static str, what: Do)
 /// `SM_I`, `SM_U`). A row's key is the letter that chooses it.
 unsafe fn winx_lists() -> (Vec<(Tile, Do)>, Rows, Rows) {
     let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let tm_icon = argus::exe().map_or_else(|| format!(r"{sys}\System32\Taskmgr.exe"), |p| p.to_string_lossy().into_owned());
+    let fm = file_manager::replacement();
+    let fm_icon = fm.as_ref().map_or_else(|| format!(r"{sys}\explorer.exe"), |p| p.to_string_lossy().into_owned());
+    let fm_label = if fm.as_ref().is_some_and(|p| winrust_common::is_rustyfiles(p)) { file_manager::RUSTYFILES_NAME } else { t!("Проводник", "File Explorer", ja: "エクスプローラー", pt: "Explorador de Arquivos", zh: "文件资源管理器") };
     let tile = |d: Do, label: &str, glyph: Glyph| (Tile { label: label.into(), glyph }, d);
     let tiles = vec![
         tile(Do::Terminal, t!("Терминал", "Terminal", ja: "ターミナル", pt: "Terminal", zh: "终端"), Glyph::Plate("M4 5h16v14H4zM7.5 10l3 2.5-3 2.5M13 15h4", Rgba::hex(0x3a3f4b), Rgba::hex(0x22252d))),
-        tile(Do::TaskManager, t!("Диспетчер задач", "Task Manager", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器"), tile_icon(&format!(r"{sys}\System32\Taskmgr.exe"), CHART)),
+        tile(Do::TaskManager, t!("Диспетчер задач", "Task Manager", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器"), tile_icon(&tm_icon, CHART)),
         tile(Do::Open("ms-settings:"), t!("Параметры", "Settings", ja: "設定", pt: "Configurações", zh: "设置"), Glyph::Plate(GEAR, Rgba::hex(0x6b7280), Rgba::hex(0x3f4552))),
-        tile(Do::Explorer, t!("Проводник", "File Explorer", ja: "エクスプローラー", pt: "Explorador de Arquivos", zh: "文件资源管理器"), tile_icon(&format!(r"{sys}\explorer.exe"), "M3.5 7.5V18h17V9h-9l-2-2h-6z")),
+        tile(Do::Explorer, fm_label, tile_icon(&fm_icon, "M3.5 7.5V18h17V9h-9l-2-2h-6z")),
     ];
     let rule = || (Row::Rule, Do::Nothing);
     let rows = vec![

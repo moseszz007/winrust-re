@@ -10,6 +10,7 @@ use std::{
     time::SystemTime,
 };
 
+use winrust_common::{Lang, dot, lang, t, tf};
 use winrust_ui::{
     anim::{self, CubicBezier, EASE, LINEAR, SPRING},
     core::App,
@@ -196,7 +197,23 @@ fn color(c: u32) -> Rgba {
 }
 
 fn fmt_size(b: u64) -> String {
-    if b >= 1_048_576 { format!("{:.1} MB", b as f64 / 1_048_576.0) } else { format!("{} KB", (b as f64 / 1024.0).round() as u64) }
+    if b >= 1_048_576 {
+        let mb = format!("{:.1}", b as f64 / 1_048_576.0);
+        let mb = if dot!() { mb } else { mb.replace('.', ",") };
+        tf!("{} МБ", "{} MB", ja: "{} MB", pt: "{} MB", zh: "{} MB", mb)
+    } else {
+        tf!("{} КБ", "{} KB", ja: "{} KB", pt: "{} KB", zh: "{} KB", (b as f64 / 1024.0).round() as u64)
+    }
+}
+
+fn months() -> [&'static str; 12] {
+    t!(
+        ["янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."],
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        ja: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+        pt: ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."],
+        zh: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+    )
 }
 
 /// `Today, 07:58`, or `Nov 12, 2026, 23:41`: the mockup's way to write when a file was changed.
@@ -215,30 +232,53 @@ fn fmt_modified(t: SystemTime) -> String {
     let Some(m) = local(t) else { return "—".into() };
     let now = local(SystemTime::now());
     if now.is_some_and(|n| (n.wYear, n.wMonth, n.wDay) == (m.wYear, m.wMonth, m.wDay)) {
-        return format!("Today, {:02}:{:02}", m.wHour, m.wMinute);
+        return tf!("Сегодня, {:02}:{:02}", "Today, {:02}:{:02}", ja: "今日 {:02}:{:02}", pt: "Hoje, {:02}:{:02}", zh: "今天 {:02}:{:02}", m.wHour, m.wMinute);
     }
-    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m.wMonth as usize).clamp(1, 12) - 1];
-    format!("{month} {}, {}, {:02}:{:02}", m.wDay, m.wYear, m.wHour, m.wMinute)
+    let month = months()[(m.wMonth as usize).clamp(1, 12) - 1];
+    match lang!() {
+        Lang::Ru => format!("{} {} {} г., {:02}:{:02}", m.wDay, month, m.wYear, m.wHour, m.wMinute),
+        Lang::Pt => format!("{} de {} de {}, {:02}:{:02}", m.wDay, month, m.wYear, m.wHour, m.wMinute),
+        Lang::Ja | Lang::Zh => format!("{}年{}月{}日 {:02}:{:02}", m.wYear, m.wMonth, m.wDay, m.wHour, m.wMinute),
+        Lang::En => format!("{month} {}, {}, {:02}:{:02}", m.wDay, m.wYear, m.wHour, m.wMinute),
+    }
 }
 
 fn kind_of(name: &str) -> String {
     let ext = name.rsplit('.').next().unwrap_or("").to_uppercase();
     match ext.as_str() {
-        "JPG" | "JPEG" | "JFIF" => "JPEG image".into(),
-        "PNG" => "PNG image".into(),
-        "HEIC" => "HEIC image".into(),
-        "WEBP" => "WebP image".into(),
-        "GIF" => "GIF image".into(),
-        _ => format!("{ext} file"),
+        "JPG" | "JPEG" | "JFIF" => t!("Изображение JPEG", "JPEG image", ja: "JPEG 画像", pt: "Imagem JPEG", zh: "JPEG 图像").into(),
+        "PNG" => t!("Изображение PNG", "PNG image", ja: "PNG 画像", pt: "Imagem PNG", zh: "PNG 图像").into(),
+        "HEIC" => t!("Изображение HEIC", "HEIC image", ja: "HEIC 画像", pt: "Imagem HEIC", zh: "HEIC 图像").into(),
+        "WEBP" => t!("Изображение WebP", "WebP image", ja: "WebP 画像", pt: "Imagem WebP", zh: "WebP 图像").into(),
+        "GIF" => t!("Изображение GIF", "GIF image", ja: "GIF 画像", pt: "Imagem GIF", zh: "GIF 图像").into(),
+        _ => tf!("Файл {}", "{} file", ja: "{} ファイル", pt: "Arquivo {}", zh: "{} 文件", ext),
     }
 }
 
 /// Why a picture cannot be shown, in the mockup's words.
 fn error_text(name: &str) -> &'static str {
     match name.rsplit('.').next().map(str::to_ascii_lowercase).as_deref() {
-        Some("heic" | "heif") => "HEIC pictures need the HEIF Image Extension from Microsoft Store. You can also convert it to JPEG on your phone.",
-        Some("avif") => "AVIF pictures need the AV1 Video Extension from Microsoft Store.",
-        _ => "This file is damaged or in a format the viewer doesn’t support.",
+        Some("heic" | "heif") => t!(
+            "Для изображений HEIC требуется расширение HEIF Image Extension из Microsoft Store. Можно также преобразовать их в JPEG на телефоне.",
+            "HEIC pictures need the HEIF Image Extension from Microsoft Store. You can also convert it to JPEG on your phone.",
+            ja: "HEIC 画像を表示するには、Microsoft Store の HEIF Image Extension が必要です。スマートフォンで JPEG に変換することもできます。",
+            pt: "Imagens HEIC precisam da extensão HEIF Image Extension da Microsoft Store. Você também pode convertê-las em JPEG no celular.",
+            zh: "HEIC 图片需要 Microsoft Store 中的 HEIF Image Extension。您也可以在手机上将其转换为 JPEG。"
+        ),
+        Some("avif") => t!(
+            "Для изображений AVIF требуется расширение AV1 Video Extension из Microsoft Store.",
+            "AVIF pictures need the AV1 Video Extension from Microsoft Store.",
+            ja: "AVIF 画像を表示するには、Microsoft Store の AV1 Video Extension が必要です。",
+            pt: "Imagens AVIF precisam da extensão AV1 Video Extension da Microsoft Store.",
+            zh: "AVIF 图片需要 Microsoft Store 中的 AV1 Video Extension。"
+        ),
+        _ => t!(
+            "Файл повреждён или имеет формат, который не поддерживается просмотрщиком.",
+            "This file is damaged or in a format the viewer doesn’t support.",
+            ja: "このファイルは破損しているか、ビューアーが対応していない形式です。",
+            pt: "Este arquivo está danificado ou está em um formato sem suporte no visualizador.",
+            zh: "此文件已损坏，或属于查看器不支持的格式。"
+        ),
     }
 }
 
@@ -398,7 +438,10 @@ impl Viewer {
     }
 
     fn title_text(&self) -> String {
-        self.current().map_or_else(|| "Photo viewer".into(), |e| format!("{} - Photo viewer", e.name))
+        self.current().map_or_else(
+            || t!("Просмотр фотографий", "Photo viewer", ja: "フォト ビューアー", pt: "Visualizador de fotos", zh: "照片查看器").to_string(),
+            |e| tf!("{} - Просмотр фотографий", "{} - Photo viewer", ja: "{} - フォト ビューアー", pt: "{} - Visualizador de fotos", zh: "{} - 照片查看器", e.name),
+        )
     }
 
     fn sync_title(&mut self, cx: &mut Cx) {
@@ -458,7 +501,7 @@ impl Viewer {
     fn zoom_to(&mut self, to: f32, at: Option<(f32, f32)>, cx: &mut Cx) {
         let Some(geo) = self.geo() else { return };
         self.zm = geo.zoom_to(self.zm, to, at);
-        let text = self.zm.map_or_else(|| "Fit".to_string(), |z| format!("{}%", (z.z * 100.0).round()));
+        let text = self.zm.map_or_else(|| t!("Вписать", "Fit", ja: "全体表示", pt: "Ajustar", zh: "适应").to_string(), |z| format!("{}%", (z.z * 100.0).round()));
         self.hud(text, cx);
         cx.invalidate();
     }
@@ -468,7 +511,7 @@ impl Viewer {
         if self.zm.is_some() || geo.fit() >= 1.0 {
             let was_fit = self.zm.is_none();
             self.zm = None;
-            self.hud(if geo.fit() >= 1.0 && was_fit { "100%" } else { "Fit" }.into(), cx);
+            self.hud(if geo.fit() >= 1.0 && was_fit { "100%" } else { t!("Вписать", "Fit", ja: "全体表示", pt: "Ajustar", zh: "适应") }.into(), cx);
         } else {
             self.zoom_to(1.0, at, cx);
         }
@@ -497,7 +540,11 @@ impl Viewer {
         self.pending = Some(Pending { hidden: h, due: anim::now_ms() + TOAST_MS + 200 });
         self.arrive = Dir::Fade;
         self.arrived(cx);
-        cx.toast_at(format!("Moved {name} to the Recycle Bin"), Some(TAG_UNDO), if self.strip_shown() { 92.0 } else { 18.0 });
+        cx.toast_at(
+            tf!("Файл {} перемещён в Корзину", "Moved {} to the Recycle Bin", ja: "{} をごみ箱に移動しました", pt: "{} foi movido para a Lixeira", zh: "已将 {} 移到回收站", name),
+            Some(TAG_UNDO),
+            if self.strip_shown() { 92.0 } else { 18.0 },
+        );
         self.rearm(cx);
     }
 
@@ -531,13 +578,13 @@ impl Viewer {
 
     fn menu_items(&self) -> Vec<MenuItem> {
         vec![
-            MenuItem::new("Set as wallpaper").icon(look::ICON_WALL),
-            MenuItem::new("Copy picture").icon(look::ICON_COPY).kbd("Ctrl+C"),
-            MenuItem::new("Copy path").icon(look::ICON_LINK),
-            MenuItem::new("Show in folder").icon(look::ICON_FOLDER),
+            MenuItem::new(t!("Сделать фоном рабочего стола", "Set as wallpaper", ja: "デスクトップの背景に設定", pt: "Definir como papel de parede", zh: "设为桌面背景")).icon(look::ICON_WALL),
+            MenuItem::new(t!("Копировать изображение", "Copy picture", ja: "画像をコピー", pt: "Copiar imagem", zh: "复制图片")).icon(look::ICON_COPY).kbd("Ctrl+C"),
+            MenuItem::new(t!("Копировать путь", "Copy path", ja: "パスをコピー", pt: "Copiar caminho", zh: "复制路径")).icon(look::ICON_LINK),
+            MenuItem::new(t!("Показать в папке", "Show in folder", ja: "フォルダーで表示", pt: "Mostrar na pasta", zh: "在文件夹中显示")).icon(look::ICON_FOLDER),
             MenuItem::sep(),
-            MenuItem::new("Rotate left").icon(look::ICON_ROTATE_LEFT).kbd("Shift+R"),
-            MenuItem::new("Move to Recycle Bin").icon(look::ICON_TRASH).kbd("Del"),
+            MenuItem::new(t!("Повернуть влево", "Rotate left", ja: "左に回転", pt: "Girar para a esquerda", zh: "向左旋转")).icon(look::ICON_ROTATE_LEFT).kbd("Shift+R"),
+            MenuItem::new(t!("Переместить в Корзину", "Move to Recycle Bin", ja: "ごみ箱に移動", pt: "Mover para a Lixeira", zh: "移到回收站")).icon(look::ICON_TRASH).kbd("Del"),
         ]
     }
 
@@ -553,7 +600,11 @@ impl Viewer {
     fn set_wallpaper(&mut self, cx: &mut Cx) {
         let Some(p) = self.current().map(|e| e.path.clone()) else { return };
         let ok = !self.live || shell::set_wallpaper(&p);
-        cx.toast_at(if ok { "Set as desktop wallpaper" } else { "Couldn’t set the wallpaper" }, None, self.toast_bottom());
+        let (done, failed) = (
+            t!("Установлено как фон рабочего стола", "Set as desktop wallpaper", ja: "デスクトップの背景に設定しました", pt: "Definido como papel de parede da área de trabalho", zh: "已设为桌面背景"),
+            t!("Не удалось установить фон рабочего стола", "Couldn’t set the wallpaper", ja: "背景を設定できませんでした", pt: "Não foi possível definir o papel de parede", zh: "无法设置桌面背景"),
+        );
+        cx.toast_at(if ok { done } else { failed }, None, self.toast_bottom());
     }
 
     fn show_in_folder(&mut self, cx: &mut Cx) {
@@ -561,7 +612,7 @@ impl Viewer {
         if self.live {
             shell::show_in_folder(&p);
         } else {
-            cx.toast_at(format!("Opening {}", self.where_), None, self.toast_bottom());
+            cx.toast_at(tf!("Открытие {}", "Opening {}", ja: "{} を開いています", pt: "Abrindo {}", zh: "正在打开 {}", self.where_), None, self.toast_bottom());
         }
     }
 
@@ -570,13 +621,13 @@ impl Viewer {
         if self.live {
             cx.set_clipboard_text(p);
         }
-        cx.toast_at("Path copied", None, self.toast_bottom());
+        cx.toast_at(t!("Путь скопирован", "Path copied", ja: "パスをコピーしました", pt: "Caminho copiado", zh: "已复制路径"), None, self.toast_bottom());
     }
 
     fn copy_picture(&mut self, cx: &mut Cx) {
         let Some(p) = self.current().map(|e| e.path.clone()) else { return };
         if !self.live {
-            return cx.toast_at("Picture copied", None, self.toast_bottom());
+            return cx.toast_at(t!("Изображение скопировано", "Picture copied", ja: "画像をコピーしました", pt: "Imagem copiada", zh: "已复制图片"), None, self.toast_bottom());
         }
         // the pixels were let go of when they went to the GPU: they are made again, off the window's thread
         let hwnd = self.hwnd.clone();
@@ -592,7 +643,7 @@ impl Viewer {
         if self.live {
             cx.set_clipboard_text(hex(c));
         }
-        cx.toast_at(format!("Copied {}", hex(c)), None, self.toast_bottom());
+        cx.toast_at(tf!("Скопирован {}", "Copied {}", ja: "{} をコピーしました", pt: "Copiado {}", zh: "已复制 {}", hex(c)), None, self.toast_bottom());
     }
 
     fn toast_bottom(&self) -> f32 {
@@ -602,7 +653,7 @@ impl Viewer {
     fn open_path(&mut self, p: &Path, cx: &mut Cx) {
         let Some(f) = Folder::open(p) else {
             self.drop_on = false;
-            return cx.toast_at("That isn’t a picture", None, self.toast_bottom());
+            return cx.toast_at(t!("Это не изображение", "That isn’t a picture", ja: "画像ではありません", pt: "Isso não é uma imagem", zh: "这不是图片"), None, self.toast_bottom());
         };
         self.flush();
         self.gpu.clear();
@@ -854,11 +905,11 @@ impl App for Viewer {
             0x31 | 0x61 => self.zoom_to(1.0, None, cx),
             0x30 | 0x60 => {
                 self.zm = None;
-                self.hud("Fit".into(), cx);
+                self.hud(t!("Вписать", "Fit", ja: "全体表示", pt: "Ajustar", zh: "适应").into(), cx);
             }
             _ if key('F') => {
                 self.zm = None;
-                self.hud("Fit".into(), cx);
+                self.hud(t!("Вписать", "Fit", ja: "全体表示", pt: "Ajustar", zh: "适应").into(), cx);
             }
             0xBB | 0x6B => self.zoom_by(1.25, None, cx),
             0xBD | 0x6D => self.zoom_by(1.0 / 1.25, None, cx),
@@ -893,7 +944,13 @@ impl App for Viewer {
     fn message(&mut self, msg: u32, wp: usize, _lp: isize, cx: &mut Cx) {
         match msg {
             MSG_READY => self.posted.store(false, Ordering::Release),
-            MSG_COPIED => cx.toast_at(if wp != 0 { "Picture copied" } else { "Couldn’t copy the picture" }, None, self.toast_bottom()),
+            MSG_COPIED => {
+                let (done, failed) = (
+                    t!("Изображение скопировано", "Picture copied", ja: "画像をコピーしました", pt: "Imagem copiada", zh: "已复制图片"),
+                    t!("Не удалось скопировать изображение", "Couldn’t copy the picture", ja: "画像をコピーできませんでした", pt: "Não foi possível copiar a imagem", zh: "无法复制图片"),
+                );
+                cx.toast_at(if wp != 0 { done } else { failed }, None, self.toast_bottom());
+            }
             MSG_RECYCLE => {
                 let failed = std::mem::take(&mut *self.failed.lock().unwrap());
                 for (h, _) in failed {
@@ -901,7 +958,11 @@ impl App for Viewer {
                     if let Some(f) = self.folder.as_mut() {
                         f.put_back(h);
                     }
-                    cx.toast_at(format!("Couldn’t move {name} to the Recycle Bin"), None, self.toast_bottom());
+                    cx.toast_at(
+                        tf!("Не удалось переместить {} в Корзину", "Couldn’t move {} to the Recycle Bin", ja: "{} をごみ箱に移動できませんでした", pt: "Não foi possível mover {} para a Lixeira", zh: "无法将 {} 移到回收站", name),
+                        None,
+                        self.toast_bottom(),
+                    );
                 }
                 self.wants = true;
             }
@@ -939,7 +1000,7 @@ impl App for Viewer {
         self.drop_on = false;
         match paths.iter().map(Path::new).find(|p| is_pic(p) || p.is_dir()) {
             Some(p) => self.open_path(p, cx),
-            None => cx.toast_at("That isn’t a picture", None, self.toast_bottom()),
+            None => cx.toast_at(t!("Это не изображение", "That isn’t a picture", ja: "画像ではありません", pt: "Isso não é uma imagem", zh: "这不是图片"), None, self.toast_bottom()),
         }
         self.sync_title(cx);
     }
@@ -995,7 +1056,8 @@ mod tests {
         let mut cx = Cx::default();
         assert!(v.key(0x2E, Mods::default(), &mut cx), "Del is used");
         assert_eq!(name(&v), "c.png", "the next picture is shown at once");
-        assert_eq!(toasts(&cx), [("Moved b.png to the Recycle Bin".to_string(), Some(TAG_UNDO))], "the toast offers Undo");
+        let moved = tf!("Файл {} перемещён в Корзину", "Moved {} to the Recycle Bin", ja: "{} をごみ箱に移動しました", pt: "{} foi movido para a Lixeira", zh: "已将 {} 移到回收站", "b.png");
+        assert_eq!(toasts(&cx), [(moved, Some(TAG_UNDO))], "the toast offers Undo");
         assert!(taken.lock().unwrap().is_empty(), "nothing has gone to the Recycle Bin while the toast is up");
         // the toast is gone: the timer fires
         v.pending.as_mut().unwrap().due = 0;
@@ -1052,7 +1114,7 @@ mod tests {
         let mut cx = Cx::default();
         v.message(MSG_RECYCLE, 0, 0, &mut cx);
         assert_eq!(v.n(), 2, "the file is in the list again");
-        assert_eq!(toasts(&cx)[0].0, "Couldn’t move a.png to the Recycle Bin");
+        assert_eq!(toasts(&cx)[0].0, tf!("Не удалось переместить {} в Корзину", "Couldn’t move {} to the Recycle Bin", ja: "{} をごみ箱に移動できませんでした", pt: "Não foi possível mover {} para a Lixeira", zh: "无法将 {} 移到回收站", "a.png"));
         drop(v); // joins the workers: they hold the files
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -1093,7 +1155,7 @@ mod tests {
         assert!(!v.drop_on);
         let mut cx = Cx::default();
         v.drop(vec!["C:\\x\\notes.txt".into()], 0.0, 0.0, &mut cx);
-        assert_eq!(toasts(&cx)[0].0, "That isn’t a picture");
+        assert_eq!(toasts(&cx)[0].0, t!("Это не изображение", "That isn’t a picture", ja: "画像ではありません", pt: "Isso não é uma imagem", zh: "这不是图片"));
         drop(v); // joins the workers: they hold the files
         std::fs::remove_dir_all(dir).unwrap();
     }

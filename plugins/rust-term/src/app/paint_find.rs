@@ -1,6 +1,7 @@
 //! Painting the find bar (the design's `.find`: the magnifier, the field, "1 of 2", previous, next, close) at the top right of the
 //! focused pane, and the matches it found: every match on a soft yellow, the current one on a strong yellow with dark text, in the
 //! blocks and on the live grid alike.
+use winrust_common::t;
 use winrust_ui::anim::SPRING;
 use winrust_ui::frame::{Frame, Id};
 use winrust_ui::gfx::{Canvas, Font, Rect, Rgba};
@@ -67,12 +68,16 @@ impl Terminal {
             c.icon(GLASS, (r.x + 10.0 + 6.5, r.cy()), 13.0, 2.2, T3, 0.0);
             let field = Rect::new(r.x + 27.0, r.y, 170.0, r.h);
             let style = FieldStyle { font: Font::new(13.0, 400), icon: None, clear: false, bare: true, radius: 0.0, pad: 4.0 };
-            field_with(c, f, ID_FIND_FIELD, field, &mut find.tf, "Find in output", &style);
+            field_with(c, f, ID_FIND_FIELD, field, &mut find.tf, t!("Найти в выводе", "Find in output", ja: "出力を検索", pt: "Localizar na saída", zh: "在输出中查找"), &style);
             let n = count.chars().count() as f32;
             let cx = field.x + field.w + 4.0;
             c.mono_text(&count, cx + count_w - n * mono.0, r.cy() - mono.1 / 2.0, mono, 11.5, false, false, if none { RED } else { T3 });
             let mut x = cx + count_w + 4.0;
-            for (id, d, size, stroke, tip) in [(ID_FIND_PREV, UP, 12.0, 2.6, "Previous (Shift+Enter)"), (ID_FIND_NEXT, DOWN, 12.0, 2.6, "Next (Enter)"), (ID_FIND_CLOSE, CLOSE, 10.0, 2.8, "Close (Esc)")] {
+            for (id, d, size, stroke, tip) in [
+                (ID_FIND_PREV, UP, 12.0, 2.6, t!("Предыдущее (Shift+Enter)", "Previous (Shift+Enter)", ja: "前へ (Shift+Enter)", pt: "Anterior (Shift+Enter)", zh: "上一个 (Shift+Enter)")),
+                (ID_FIND_NEXT, DOWN, 12.0, 2.6, t!("Следующее (Enter)", "Next (Enter)", ja: "次へ (Enter)", pt: "Próximo (Enter)", zh: "下一个 (Enter)")),
+                (ID_FIND_CLOSE, CLOSE, 10.0, 2.8, t!("Закрыть (Esc)", "Close (Esc)", ja: "閉じる (Esc)", pt: "Fechar (Esc)", zh: "关闭 (Esc)")),
+            ] {
                 let b = Rect::new(x, r.cy() - 13.0, 26.0, 26.0);
                 let hot = f.item(id, b);
                 f.hand();

@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     },
 };
 
-use winrust_common::wide_os as wide;
+use winrust_common::{t, wide_os as wide};
 
 /// Makes `path` the desktop picture. While the bar's own desktops are in use (Explorer not running, more than one desktop) it is
 /// the current desktop's picture, and the user's wallpaper setting stays as it is (`winrust_common::deskwall`). Otherwise it is
@@ -97,7 +97,9 @@ pub fn copy_picture(px: &[u32], w: u32, h: u32) -> bool {
 
 /// The file dialog for "Browse Pictures": one picture, `None` if it is cancelled.
 pub fn browse(owner: isize) -> Option<PathBuf> {
-    let filter: Vec<u16> = "Pictures\0*.jpg;*.jpeg;*.jfif;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif\0All files\0*.*\0\0".encode_utf16().collect();
+    let pictures = t!("Изображения", "Pictures", ja: "画像", pt: "Imagens", zh: "图片");
+    let all = t!("Все файлы", "All files", ja: "すべてのファイル", pt: "Todos os arquivos", zh: "所有文件");
+    let filter: Vec<u16> = format!("{pictures}\0*.jpg;*.jpeg;*.jfif;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif\0{all}\0*.*\0\0").encode_utf16().collect();
     let mut file = vec![0u16; 4096];
     // SAFETY: the structure and its buffers live for the call; the dialog is modal over our window.
     unsafe {

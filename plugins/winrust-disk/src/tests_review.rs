@@ -3,6 +3,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use winrust_common::mft::ROOT;
+use winrust_common::{t, tf};
 use winrust_ui::{
     core::App,
     frame::{Button, Cx, Id},
@@ -117,7 +118,7 @@ fn the_toast_with_undo_stays_while_its_deletion_is_armed_and_what_else_there_is_
     go(&mut d, &["Games"]);
     bin(&mut d, "Call of Duty");
     let used = d.data.as_ref().unwrap().used();
-    let armed = Some(("Call of Duty moved to the Recycle Bin".to_string(), true));
+    let armed = Some((tf!("{} перемещено в Корзину", "{} moved to the Recycle Bin", ja: "{} をごみ箱に移動しました", pt: "{} movido para a Lixeira", zh: "{} 已移至回收站", "Call of Duty"), true));
     assert_eq!(said(&d), armed);
     // a refusal of the dialog, Copy path: neither takes the Undo away
     d.ask_delete(users);
@@ -153,7 +154,7 @@ fn the_answer_of_another_deletion_is_not_taken_for_the_one_in_flight() {
     be.run(0);
     d.take_events();
     assert_eq!((find(&d, "Cyberpunk 2077"), d.busy()), (None, None), "and its answer is heard");
-    assert_eq!(said(&d), Some(("66.2 GB freed · Cyberpunk 2077 deleted".to_string(), false)));
+    assert_eq!(said(&d), Some((tf!("Освобождено {} · {} удалено", "{} freed · {} deleted", ja: "{} を解放 · {} を削除", pt: "{} liberados · {} excluído", zh: "已释放 {} · 已删除 {}", "66,2 ГБ", "Cyberpunk 2077"), false)));
 }
 
 #[test]
@@ -181,7 +182,7 @@ fn a_rescan_sends_what_waits_for_its_toast_and_no_old_undo_or_answer_reaches_the
     be.run(0); // then the bin says no
     d.take_events();
     assert_eq!(d.data.as_ref().unwrap().used(), whole, "its folder is not restored into a tree it was never in");
-    assert!(d.toast.as_ref().is_some_and(|t| !t.ok && t.text.contains("Recycle Bin")), "but the user is told");
+    assert!(d.toast.as_ref().is_some_and(|t| !t.ok && t.text.contains(t!("Корзину", "Recycle Bin", ja: "ごみ箱", pt: "Lixeira", zh: "回收站"))), "but the user is told");
 }
 
 #[test]
@@ -213,7 +214,11 @@ fn a_path_with_a_folder_lost_on_the_way_says_so_and_is_not_asked_about() {
     d.ask_delete(11);
     assert!(d.dlg.is_none() && deletes(&f) == 0);
     let text = said(&d).map(|s| s.0).unwrap_or_default();
-    assert!(text.contains("incomplete") && !text.contains("Windows needs"), "{text}");
+    assert!(
+        text.contains(t!("неполный", "incomplete", ja: "不完全", pt: "incompleto", zh: "不完整"))
+            && !text.contains(t!("Windows нужен", "Windows needs", ja: "Windows が必要", pt: "O Windows precisa", zh: "Windows 需要")),
+        "{text}"
+    );
 }
 
 #[test]

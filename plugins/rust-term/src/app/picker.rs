@@ -1,6 +1,7 @@
 //! The shell picker (the design's "New tab with" menu under the new tab button's chevron): a row for each shell with its chip, the word
 //! "Default" on the one new tabs open with and the keys that open it, then "Split pane right". The arrows and Enter or the pointer pick
 //! one; Esc or a click outside closes it.
+use winrust_common::t;
 use winrust_ui::anim::SPRING;
 use winrust_ui::frame::{Cx, Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
@@ -93,7 +94,7 @@ impl Terminal {
                 plate(c, r, 12.0, &POP_EDGE);
                 f.item(ID_PICK_ROW - 1, r);
                 let title = Rect::new(r.x + PAD + 10.0, r.y + PAD, W - 2.0 * PAD - 20.0, TITLE_H);
-                c.text("New tab with", title, Font::new(12.0, 500), T3, Align::Start);
+                c.text(t!("Новая вкладка с оболочкой", "New tab with", ja: "新しいタブのシェル", pt: "Nova aba com", zh: "新建标签页使用"), title, Font::new(12.0, 500), T3, Align::Start);
                 let mut y = r.y + PAD + TITLE_H;
                 let kfont = Font::new(11.0, 400);
                 let mono = c.mono_cell(11.0, 1.0);
@@ -113,7 +114,7 @@ impl Terminal {
                     let lit = hot.hover.max(f32::from(p.sel == Some(i)));
                     c.fill(row, 8.0, Rgba::white(0.08 * lit));
                     let (label, kbd) = match prof {
-                        None => ("Split pane right".to_owned(), Action::Split.hint()),
+                        None => (t!("Разделить панель вправо", "Split pane right", ja: "ペインを右に分割", pt: "Dividir painel à direita", zh: "向右拆分窗格").to_owned(), Action::Split.hint()),
                         Some(pr) => (pr.name.clone(), Action::NewTab(Some(i)).hint()),
                     };
                     let kw = mono.0 * kbd.chars().count() as f32;
@@ -127,8 +128,9 @@ impl Terminal {
                         let cell = c.mono_cell(9.0, 1.0);
                         c.mono_text(g, chip.cx() - cell.0 * g.chars().count() as f32 / 2.0, chip.cy() - cell.1 / 2.0, cell, 9.0, true, false, Rgba::pure_white(1.0));
                         if i == default {
-                            let dw = c.measure("Default", kfont).ceil();
-                            c.text("Default", Rect::new(right - dw, row.y, dw + 1.0, row.h), kfont, T3, Align::Start);
+                            let default_label = t!("По умолчанию", "Default", ja: "既定", pt: "Padrão", zh: "默认");
+                            let dw = c.measure(default_label, kfont).ceil();
+                            c.text(default_label, Rect::new(right - dw, row.y, dw + 1.0, row.h), kfont, T3, Align::Start);
                             right -= dw + 10.0;
                         }
                     } else {

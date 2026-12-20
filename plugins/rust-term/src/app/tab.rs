@@ -3,6 +3,8 @@
 //! of its own, and the tab's label then says so ("WinRust · 2 panes").
 use std::ops::{Deref, DerefMut};
 
+use winrust_common::tf;
+
 use super::pane::Pane;
 
 /// The design's limit: a tab holds two panes at most ("Two panes per tab for now").
@@ -52,7 +54,7 @@ impl Tab {
     #[must_use]
     pub fn title(&self, home: &str) -> String {
         let label = self.pane().label(home);
-        if self.split() { format!("{label} \u{b7} {} panes", self.panes.len()) } else { label }
+        if self.split() { tf!("{} \u{b7} {} панели", "{} \u{b7} {} panes", ja: "{} \u{b7} {} ペイン", pt: "{} \u{b7} {} painéis", zh: "{} \u{b7} {} 个窗格", label, self.panes.len()) } else { label }
     }
 
     /// Takes pane `i` out of the tab (its session ends with it). The pane that had the keys keeps them; when it is the one that goes,

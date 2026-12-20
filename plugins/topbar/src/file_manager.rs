@@ -4,8 +4,15 @@
 use super::*;
 use winrust_common::files::{Target, windows_explorer};
 
-/// What the one button is called (its tip, its menu).
+/// What the one button is called (its tip, its menu): the file manager that replaces Explorer is RustyFiles when the user
+/// installed it (the name it goes by everywhere), else the built-in Rust Explorer.
+pub(crate) fn name() -> &'static str {
+    if replacement().is_some_and(|p| winrust_common::is_rustyfiles(&p)) { RUSTYFILES_NAME } else { NAME }
+}
+/// The built-in file manager's name.
 pub(crate) const NAME: &str = "Rust Explorer";
+/// RustyFiles' own name (a brand, the same in every language).
+pub(crate) const RUSTYFILES_NAME: &str = "RustyFiles";
 /// The line of `unpinned.txt` that says the user took that button off the bar.
 pub(crate) const UNPINNED: &str = "winrust:file-manager|";
 /// The app id of the File Explorer pin Windows makes (a shortcut with no exe of its own).
@@ -20,12 +27,16 @@ pub(crate) fn replacement() -> Option<PathBuf> {
     INSTALLED.with_borrow(Clone::clone)
 }
 
-/// `exe` is rust-explorer: the installed one, or the copy the launcher or the installer's topbar folder keeps.
+/// `exe` is the file manager that replaces Explorer: the installed one (RustyFiles or the built-in rust-explorer), or the copy
+/// the launcher or the installer's topbar folder keeps of rust-explorer.
 fn default_rust_link(exe: &str, installed: &std::path::Path) -> bool {
     let key = |p: &str| p.replace('/', "\\").to_lowercase();
     let exe = key(exe);
     if key(&installed.to_string_lossy()) == exe {
         return true;
+    }
+    if winrust_common::is_rustyfiles(installed) {
+        return winrust_common::rustyfiles().is_some_and(|rf| key(&rf.to_string_lossy()) == exe);
     }
     [("LOCALAPPDATA", r"plugin-launcher\bin\rust-explorer.exe"), ("ProgramFiles", r"topbar\rust-explorer.exe")]
         .iter()
@@ -53,6 +64,10 @@ pub(crate) unsafe fn is_alias(link: Option<&[u16]>, exe: &str, args: &str, id: &
 
 /// What opening `path` (a shortcut, a folder, `/select,file`) asks of a file manager, None when it is not for one.
 pub(crate) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<Target> {
+    // the Start menu's This PC tile opens the file manager's own start page while one replaces Explorer
+    if path.eq_ignore_ascii_case("shell:MyComputerFolder") {
+        return Some(Target::Default);
+    }
     if path.to_lowercase().ends_with(".lnk") {
         let lnk = wide(path);
         let direct = link_path(&lnk)?;
@@ -71,9 +86,14 @@ pub(crate) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<T
     Target::directory(&expand_env(path))
 }
 
-/// `w` (of `exe`) is a window of rust-explorer's file manager, not its desktop.
+/// `w` (of `exe`) is a window of the installed file manager, not its desktop/helper windows.
 pub(crate) unsafe fn window(w: HWND, exe: &str) -> bool {
-    if !std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case("rust-explorer.exe")) {
+    let Some(name) = std::path::Path::new(exe).file_name() else { return false };
+    if name.eq_ignore_ascii_case("rustyfiles.exe") {
+        // RustyFiles is a GPUI app: its main window has the process's own exe; the window list already holds app windows
+        return true;
+    }
+    if !name.eq_ignore_ascii_case("rust-explorer.exe") {
         return false;
     }
     let mut class = [0; 32];

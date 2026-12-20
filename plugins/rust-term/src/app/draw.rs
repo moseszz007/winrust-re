@@ -1,6 +1,7 @@
 //! One frame of the window, in the design's sizes (Terminal.v2.html), DIPs: the caption with the tabs, then the block view (`paint_flow`
 //! and `paint_composer`) or the live grid (`grid`) with the strip under it that says what the session is (the shell's chip, the folder,
 //! the branch, what runs or how it ended).
+use winrust_common::{t, tf};
 use winrust_ui::anim::SPRING;
 use winrust_ui::frame::{Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
@@ -242,17 +243,18 @@ impl Terminal {
         let btns_x = window_buttons(c, f, bar);
         // "Commands" stands left of the window buttons (the design's gap of 8 and margin of 6), the tabs have the room before it
         let cmd_font = Font::new(12.5, 400);
-        let cmd_w = 10.0 + 13.0 + 7.0 + c.measure("Commands", cmd_font).ceil() + 10.0;
+        let commands = t!("Команды", "Commands", ja: "コマンド", pt: "Comandos", zh: "命令");
+        let cmd_w = 10.0 + 13.0 + 7.0 + c.measure(commands, cmd_font).ceil() + 10.0;
         let cmd = Rect::new(btns_x - 14.0 - cmd_w, 8.0, cmd_w, 30.0);
         let hot = f.item(ID_COMMANDS, cmd);
         f.hand();
-        f.tip("Command palette (Ctrl+Shift+P)");
+        f.tip(t!("Палитра команд (Ctrl+Shift+P)", "Command palette (Ctrl+Shift+P)", ja: "コマンドパレット (Ctrl+Shift+P)", pt: "Paleta de comandos (Ctrl+Shift+P)", zh: "命令面板 (Ctrl+Shift+P)"));
         let open = f32::from(matches!(self.over, Some(super::over::Over::Palette(_))));
         c.transformed(cmd.cx(), cmd.cy(), 1.0 - 0.06 * hot.press, 0.0, 0.0, |c| {
             c.fill(cmd, 8.0, ink(0.08 * hot.hover.max(open)));
             let tone = T2.mix(T1, hot.hover);
             c.icon(GLASS, (cmd.x + 10.0 + 6.5, cmd.cy()), 13.0, 2.2, tone, 0.0);
-            c.text("Commands", Rect::new(cmd.x + 30.0, cmd.y, cmd_w - 30.0, cmd.h), cmd_font, tone, Align::Start);
+            c.text(commands, Rect::new(cmd.x + 30.0, cmd.y, cmd_w - 30.0, cmd.h), cmd_font, tone, Align::Start);
         });
         let x0 = 10.0;
         let avail = (cmd.x - 8.0 - x0 - 50.0 - 2.0).max(60.0);
@@ -309,14 +311,14 @@ impl Terminal {
         self.bar.picker = pick;
         let hot = f.item(ID_NEWTAB, plus);
         f.hand();
-        f.tip(format!("New tab \u{b7} {} (Ctrl+Shift+T)", self.profiles.get(self.default).map_or("", |p| p.name.as_str())));
+        f.tip(tf!("Новая вкладка \u{b7} {} (Ctrl+Shift+T)", "New tab \u{b7} {} (Ctrl+Shift+T)", ja: "新しいタブ \u{b7} {} (Ctrl+Shift+T)", pt: "Nova aba \u{b7} {} (Ctrl+Shift+T)", zh: "新建标签页 \u{b7} {} (Ctrl+Shift+T)", self.profiles.get(self.default).map_or("", |p| p.name.as_str())));
         c.transformed(plus.cx(), plus.cy(), 1.0 - 0.06 * hot.press, 0.0, 0.0, |c| {
             c.fill(plus, 8.0, ink(0.08 * hot.hover));
             c.icon(PLUS, (plus.cx(), plus.cy()), 14.0, 2.4, T2, 0.0);
         });
         let hot = f.item(ID_PICKER, pick);
         f.hand();
-        f.tip("Choose a shell");
+        f.tip(t!("Выбрать оболочку", "Choose a shell", ja: "シェルを選択", pt: "Escolher um shell", zh: "选择 shell"));
         let open = f32::from(matches!(self.over, Some(super::over::Over::Picker(_))));
         c.fill(pick, 8.0, ink(0.08 * hot.hover.max(open)));
         c.icon(CHEVRON, (pick.cx(), pick.cy()), 10.0, 3.0, T3, 0.0);
@@ -355,10 +357,16 @@ impl Terminal {
         let right = card.x + card.w - 12.0;
         let mut left_end = right;
         if let Some(code) = tab.exit {
-            let (text, tone) = if tab.failed.is_some() { ("Did not start".to_owned(), true) } else if code == 0 { ("Ended".to_owned(), false) } else { (format!("Exit {code}"), true) };
+            let (text, tone) = if tab.failed.is_some() {
+                (t!("Не запущена", "Did not start", ja: "起動しませんでした", pt: "Não iniciou", zh: "未启动").to_owned(), true)
+            } else if code == 0 {
+                (t!("Завершена", "Ended", ja: "終了しました", pt: "Encerrado", zh: "已结束").to_owned(), false)
+            } else {
+                (tf!("Код выхода {}", "Exit {}", ja: "終了コード {}", pt: "Saída {}", zh: "退出码 {}", code), true)
+            };
             let font = Font::new(12.0, 500);
             let hint_font = Font::new(11.5, 400);
-            let hint = "Enter starts it again \u{b7} Ctrl+Shift+W closes the tab";
+            let hint = t!("Enter запускает её снова \u{b7} Ctrl+Shift+W закрывает вкладку", "Enter starts it again \u{b7} Ctrl+Shift+W closes the tab", ja: "Enter で再起動 \u{b7} Ctrl+Shift+W でタブを閉じる", pt: "Enter inicia novamente \u{b7} Ctrl+Shift+W fecha a aba", zh: "Enter 重新启动 \u{b7} Ctrl+Shift+W 关闭标签页");
             let hw = c.measure(hint, hint_font).ceil();
             if card.w > 760.0 {
                 c.text(hint, Rect::new(right - hw, card.y, hw, card.h), hint_font, T4, Align::Start);
@@ -378,7 +386,7 @@ impl Terminal {
             let kr = Rect::new(right - kw, card.cy() - 9.0, kw, 18.0);
             c.ring(kr, 5.0, 1.0, ink(0.14));
             c.mono_text(kbd, kr.x + 6.0, kr.cy() - kbd_cell.1 / 2.0, kbd_cell, 11.0, false, false, T3);
-            let label = "Running";
+            let label = t!("Выполняется", "Running", ja: "実行中", pt: "Em execução", zh: "正在运行");
             let font = Font::new(12.0, 400);
             let lw = c.measure(label, font).ceil();
             c.text(label, Rect::new(kr.x - 8.0 - lw, card.y, lw, card.h), font, T2, Align::Start);
@@ -386,8 +394,8 @@ impl Terminal {
             left_end = kr.x - 8.0 - lw - 8.0 - 13.0 - 10.0;
         } else {
             let hint = match tab.profile.kind {
-                super::backend::Kind::Cmd => "Tab completes \u{b7} \u{2191} history \u{b7} F7 history list",
-                _ => "Tab completes \u{b7} \u{2191} history \u{b7} Ctrl+R search",
+                super::backend::Kind::Cmd => t!("Tab дополняет \u{b7} \u{2191} история \u{b7} F7 список истории", "Tab completes \u{b7} \u{2191} history \u{b7} F7 history list", ja: "Tab で補完 \u{b7} \u{2191} 履歴 \u{b7} F7 履歴一覧", pt: "Tab completa \u{b7} \u{2191} histórico \u{b7} F7 lista do histórico", zh: "Tab 补全 \u{b7} \u{2191} 历史记录 \u{b7} F7 历史记录列表"),
+                _ => t!("Tab дополняет \u{b7} \u{2191} история \u{b7} Ctrl+R поиск", "Tab completes \u{b7} \u{2191} history \u{b7} Ctrl+R search", ja: "Tab で補完 \u{b7} \u{2191} 履歴 \u{b7} Ctrl+R 検索", pt: "Tab completa \u{b7} \u{2191} histórico \u{b7} Ctrl+R pesquisar", zh: "Tab 补全 \u{b7} \u{2191} 历史记录 \u{b7} Ctrl+R 搜索"),
             };
             let font = Font::new(11.5, 400);
             let hw = c.measure(hint, font).ceil();
@@ -419,7 +427,7 @@ impl Terminal {
 }
 
 fn close_tip() -> &'static str {
-    "Close tab (Ctrl+Shift+W)"
+    t!("Закрыть вкладку (Ctrl+Shift+W)", "Close tab (Ctrl+Shift+W)", ja: "タブを閉じる (Ctrl+Shift+W)", pt: "Fechar aba (Ctrl+Shift+W)", zh: "关闭标签页 (Ctrl+Shift+W)")
 }
 
 /// A shell's chip: its plate and its letters, `size` big (the tab's badge and the picker's rows).

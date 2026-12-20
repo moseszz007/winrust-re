@@ -2,6 +2,7 @@
 //! legend, the path the user went down, and what deleting something takes off the totals.
 use std::collections::HashMap;
 use winrust_common::mft::{path_of, totals, Rec, ROOT};
+use winrust_common::t;
 
 pub struct Tree {
     pub recs: HashMap<u32, Rec>,
@@ -100,7 +101,16 @@ impl Category {
 
     #[must_use]
     pub fn label(self) -> &'static str {
-        ["Video", "Pictures", "Games", "Apps", "Code", "Documents", "System", "Other"][self as usize]
+        match self {
+            Self::Video => t!("Видео", "Video", ja: "動画", pt: "Vídeo", zh: "视频"),
+            Self::Pictures => t!("Изображения", "Pictures", ja: "画像", pt: "Imagens", zh: "图片"),
+            Self::Games => t!("Игры", "Games", ja: "ゲーム", pt: "Jogos", zh: "游戏"),
+            Self::Apps => t!("Приложения", "Apps", ja: "アプリ", pt: "Aplicativos", zh: "应用"),
+            Self::Code => t!("Код", "Code", ja: "コード", pt: "Código", zh: "代码"),
+            Self::Documents => t!("Документы", "Documents", ja: "ドキュメント", pt: "Documentos", zh: "文档"),
+            Self::System => t!("Система", "System", ja: "システム", pt: "Sistema", zh: "系统"),
+            Self::Other => t!("Прочее", "Other", ja: "その他", pt: "Outros", zh: "其他"),
+        }
     }
 
     #[must_use]

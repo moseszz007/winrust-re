@@ -725,6 +725,9 @@ pub(crate) unsafe fn render_panel(args: &[String]) {
         ("menu", "winx") => 0,
         ("menu", _) => at,
         ("quick" | "wifi", _) => WIFI_I,
+        ("mixer", _) => VOL_I,
+        ("weather", _) => CLOCK,
+        ("wireless", _) => BAT_I,
         ("calendar" | "popups", _) => CLOCK,
         ("alarms" | "ring", _) => ALARM_I,
         ("start", _) => 0,
@@ -757,7 +760,14 @@ pub(crate) unsafe fn render_panel(args: &[String]) {
         blend(&mut canvas, (sw, sh), tip.surface().pixels(), win.2, (win.0, win.1), alpha);
         around(win)
     } else {
-        let content: Box<dyn ui::panel::Content> = if what == "quick" || what == "wifi" {
+        let content: Box<dyn ui::panel::Content> = if what == "mixer" {
+            Box::new(ui::mixer_panel::MixerPanel::demo(fm_state == "muted"))
+        } else if what == "weather" {
+            crate::weather::demo();
+            Box::new(ui::weather_panel::WeatherPanel::new(Side::Bottom))
+        } else if what == "wireless" {
+            Box::new(ui::wireless_panel::WirelessPanel::demo())
+        } else if what == "quick" || what == "wifi" {
             let get = |k: &str| args.iter().find_map(|a| a.strip_prefix(k).and_then(|v| v.strip_prefix('=')));
             let panel = qp::QuickPanel::new(Box::new(Demo::from(args)), side, what == "wifi");
             // `drag=<tile>,<slot>,<t>`: tile picked up and carried `t` (0..1) of the way to that slot

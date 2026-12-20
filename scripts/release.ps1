@@ -29,15 +29,34 @@ $manifest = Join-Path $dir 'manifest.txt'
 & "$root\target\release\winrust-sign.exe" sign $manifest (Join-Path $dir 'manifest.sig')
 if ($LASTEXITCODE) { throw 'signing failed: is the key in %USERPROFILE%\.winrust\update-signing.key?' }
 $assets = @(Get-ChildItem $dir | ForEach-Object FullName)
+$repo = 'moseszz007/winrust-re'
 & "$PSScriptRoot\publish.ps1" -Message "Release $Version"
 git tag $Version
 git push origin $Version
+$notesFile = $null
 if ($Notes) {
     # through a file: Windows PowerShell mangles double quotes inside a multi-line argument to a native exe
-    $nf = Join-Path $env:TEMP "winrust-notes-$Version.md"
-    [IO.File]::WriteAllText($nf, $Notes, (New-Object Text.UTF8Encoding $false))
-    gh release create $Version @assets --repo limeflash/winrust-re --title "WinRust:RE $Version" --notes-file $nf
-    Remove-Item $nf
+    $notesFile = Join-Path $env:TEMP "winrust-notes-$Version.md"
+    [IO.File]::WriteAllText($notesFile, $Notes, (New-Object Text.UTF8Encoding $false))
 }
-else { gh release create $Version @assets --repo limeflash/winrust-re --title "WinRust:RE $Version" --generate-notes }
-if ($LASTEXITCODE) { throw "gh release create failed (the tag $Version is already pushed: rerun only this step)" }
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    if ($notesFile) { gh release create $Version @assets --repo $repo --title "WinRust:RE $Version" --notes-file $notesFile }
+    else { gh release create $Version @assets --repo $repo --title "WinRust:RE $Version" --generate-notes }
+    if ($LASTEXITCODE) { throw "gh release create failed (the tag $Version is already pushed: rerun only this step)" }
+} else {
+    # no gh CLI: GitHub REST API with a token from GITHUB_TOKEN / GH_TOKEN
+    $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
+    if (-not $token) { throw 'gh is not installed and GITHUB_TOKEN / GH_TOKEN is not set: the tag is pushed, publish the release by hand or set the token and rerun' }
+    $h = @{ Authorization = "Bearer $token"; 'User-Agent' = 'winrust-release'; Accept = 'application/vnd.github+json' }
+    $body = if ($notesFile) { [IO.File]::ReadAllText($notesFile) } else { "Release $Version" }
+    $payload = @{ tag_name = $Version; name = "WinRust:RE $Version"; body = $body; draft = $false; prerelease = $false } | ConvertTo-Json
+    $rel = Invoke-RestMethod -Method Post -Headers $h -Uri "https://api.github.com/repos/$repo/releases" -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -ContentType 'application/json'
+    foreach ($file in $assets) {
+        $name = [uri]::EscapeDataString((Split-Path $file -Leaf))
+        $up = "https://uploads.github.com/repos/$repo/releases/$($rel.id)/assets?name=$name"
+        & curl.exe -sS -f -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/octet-stream" --data-binary "@$file" $up | Out-Null
+        if ($LASTEXITCODE) { throw "upload failed: $name (the release exists: upload the rest by hand)" }
+    }
+    Write-Host "release published: $Version"
+}
+if ($notesFile) { Remove-Item $notesFile }

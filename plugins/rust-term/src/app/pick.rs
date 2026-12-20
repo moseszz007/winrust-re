@@ -4,7 +4,7 @@
 //! [`Selection`] on them; where each block's output was drawn is in `Geo::outs`.
 use winrust_ui::frame::Cx;
 
-use super::model::{OutArea, Terminal};
+use super::model::{OutArea, Terminal, copied_text};
 use super::select::{Pos, Selection};
 
 /// The place in the output under a point: in the area of block `prefer` when it is given and has output, else in the area nearest to
@@ -91,7 +91,7 @@ impl Terminal {
         }
         let lines = text.lines().count();
         self.be.set_clipboard(&text);
-        cx.toast(if lines > 1 { format!("Copied \u{b7} {lines} lines") } else { "Copied".to_owned() }, None);
+        cx.toast(copied_text(lines), None);
         cx.invalidate();
         true
     }

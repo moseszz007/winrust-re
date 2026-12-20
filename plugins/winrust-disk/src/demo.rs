@@ -7,6 +7,7 @@ use std::{
 };
 
 use winrust_common::mft::{Rec, ROOT};
+use winrust_common::t;
 use winrust_ui::core::App;
 
 use crate::{
@@ -298,9 +299,9 @@ fn mock_drives(used_c: u64) -> Vec<DriveInfo> {
         DriveInfo { letter, label: label.into(), fs: fs.into(), total, free: total.saturating_sub(used), removable }
     };
     vec![
-        info('C', "Local Disk", "NTFS", 953.9, used_c, false),
+        info('C', t!("Локальный диск", "Local Disk", ja: "ローカル ディスク", pt: "Disco local", zh: "本地磁盘"), "NTFS", 953.9, used_c, false),
         info('D', "Data", "NTFS", 1863.0, drive_d().iter().map(declared).sum(), false),
-        info('E', "USB Drive", "exFAT", 58.2, drive_e().iter().map(declared).sum(), true),
+        info('E', t!("USB-диск", "USB Drive", ja: "USB ドライブ", pt: "Disco USB", zh: "USB 驱动器"), "exFAT", 58.2, drive_e().iter().map(declared).sum(), true),
     ]
 }
 
@@ -460,11 +461,11 @@ mod tests {
     fn the_made_up_drive_has_the_numbers_of_the_mockup() {
         let d = mock_data('C');
         let human = |b: u64| crate::look::human(b);
-        assert_eq!(human(d.used()), "618 GB");
+        assert_eq!(human(d.used()), "618 ГБ");
         let users = d.children(ROOT).iter().map(|c| c.0).find(|&i| d.name(i) == "Users").unwrap();
-        assert_eq!(human(d.size(users)), "302 GB");
+        assert_eq!(human(d.size(users)), "302 ГБ");
         let games = d.children(ROOT).iter().map(|c| c.0).find(|&i| d.name(i) == "Games").unwrap();
-        assert_eq!(human(d.size(games)), "187 GB");
+        assert_eq!(human(d.size(games)), "187 ГБ");
         assert_eq!(d.category(games), Category::Games);
         assert_eq!(d.counts(ROOT).0, 1_207_760, "the files the mockup says");
         // the legend's largest categories, as on its map: Games, Apps, Video, System
@@ -477,7 +478,7 @@ mod tests {
     fn every_state_of_the_design_builds_and_the_made_up_data_is_the_same_each_time() {
         for s in STATES {
             let v = state_of(s);
-            assert_eq!(App::title(&v), "WinRust Disk", "{s}");
+            assert_eq!(App::title(&v), t!("Диск WinRust", "WinRust Disk", ja: "WinRust ディスク", pt: "Disco WinRust", zh: "WinRust 磁盘"), "{s}");
         }
         let (a, b) = (mock_data('C'), mock_data('C'));
         assert_eq!((a.used(), a.tree.recs.len()), (b.used(), b.tree.recs.len()));

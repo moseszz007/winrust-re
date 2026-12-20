@@ -1,6 +1,7 @@
 //! The settings panel: the design's preview panel (`.stpPanel`, at the top right under the caption) made the product's own. Its sections
 //! are the design's (Theme, Session, Typing, Overlays, Text size, Window), each a row of chips as there; a lit chip is what is set, and a
 //! click sets it at once and writes it down. Reset puts everything back; Esc or a click outside closes it.
+use winrust_common::t;
 use winrust_ui::anim::SPRING;
 use winrust_ui::frame::{Cx, Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
@@ -26,7 +27,15 @@ const W: f32 = 300.0;
 const PAD: f32 = 12.0;
 const CHIP_H: f32 = 26.0;
 const GAP: f32 = 4.0;
-const NOTE: &str = "Kept in %APPDATA%\\WinRust\\rs-term.txt";
+fn note() -> &'static str {
+    t!(
+        "Хранится в %APPDATA%\\WinRust\\rs-term.txt",
+        "Kept in %APPDATA%\\WinRust\\rs-term.txt",
+        ja: "%APPDATA%\\WinRust\\rs-term.txt に保存されます",
+        pt: "Mantido em %APPDATA%\\WinRust\\rs-term.txt",
+        zh: "保存在 %APPDATA%\\WinRust\\rs-term.txt"
+    )
+}
 
 /// The open panel.
 #[derive(Default)]
@@ -71,15 +80,15 @@ pub fn groups(t: &Terminal) -> Vec<Group> {
         sizes.sort_by(f32::total_cmp);
     }
     vec![
-        Group { title: "Theme", rows: vec![Theme::ALL.iter().map(|&th| Chip { label: th.label().to_owned(), on: s.theme == th, choice: Choice::Theme(th) }).collect()] },
+        Group { title: t!("Тема", "Theme", ja: "テーマ", pt: "Tema", zh: "主题"), rows: vec![Theme::ALL.iter().map(|&th| Chip { label: th.label().to_owned(), on: s.theme == th, choice: Choice::Theme(th) }).collect()] },
         Group {
-            title: "Session",
+            title: t!("Сеанс", "Session", ja: "セッション", pt: "Sessão", zh: "会话"),
             rows: vec![t.profiles.iter().enumerate().map(|(i, p)| Chip { label: p.name.clone(), on: i == t.default, choice: Choice::Shell(i) }).collect(), flags(s, &[Flag::Here, Flag::ExitCloses])],
         },
-        Group { title: "Typing", rows: vec![flags(s, &[Flag::Ghost, Flag::DidYouMean, Flag::Blink])] },
-        Group { title: "Overlays", rows: vec![flags(s, &[Flag::Hints, Flag::Dim, Flag::FindCase])] },
-        Group { title: "Text size", rows: vec![sizes.iter().map(|&v| Chip { label: format!("{v}"), on: (v - t.px).abs() < 0.5, choice: Choice::Size(v) }).collect()] },
-        Group { title: "Window", rows: vec![flags(s, &[Flag::ConfirmClose])] },
+        Group { title: t!("Ввод", "Typing", ja: "入力", pt: "Digitação", zh: "输入"), rows: vec![flags(s, &[Flag::Ghost, Flag::DidYouMean, Flag::Blink])] },
+        Group { title: t!("Оверлеи", "Overlays", ja: "オーバーレイ", pt: "Sobreposições", zh: "浮层"), rows: vec![flags(s, &[Flag::Hints, Flag::Dim, Flag::FindCase])] },
+        Group { title: t!("Размер текста", "Text size", ja: "文字サイズ", pt: "Tamanho do texto", zh: "文字大小"), rows: vec![sizes.iter().map(|&v| Chip { label: format!("{v}"), on: (v - t.px).abs() < 0.5, choice: Choice::Size(v) }).collect()] },
+        Group { title: t!("Окно", "Window", ja: "ウィンドウ", pt: "Janela", zh: "窗口"), rows: vec![flags(s, &[Flag::ConfirmClose])] },
     ]
 }
 
@@ -149,9 +158,10 @@ impl Terminal {
                 plate(c, r, 14.0, &EDGE);
                 f.item(ID_SET_PANEL, r);
                 let head = Rect::new(r.x + PAD, r.y + PAD, inner, CHIP_H);
-                c.text("Settings", head, Font::new(12.5, 600), T1, Align::Start);
-                let rw = (c.measure("Reset", font) + 18.0).ceil();
-                chip(c, f, ID_SET_RESET, Rect::new(head.x + head.w - rw, head.y, rw, CHIP_H), "Reset", false, font);
+                c.text(t!("Настройки", "Settings", ja: "設定", pt: "Configurações", zh: "设置"), head, Font::new(12.5, 600), T1, Align::Start);
+                let reset = t!("Сброс", "Reset", ja: "リセット", pt: "Redefinir", zh: "重置");
+                let rw = (c.measure(reset, font) + 18.0).ceil();
+                chip(c, f, ID_SET_RESET, Rect::new(head.x + head.w - rw, head.y, rw, CHIP_H), reset, false, font);
                 let body = Rect::new(r.x, r.y + PAD + head_h, r.w, r.h - PAD - head_h - PAD);
                 scroll(c, f, ID_SET_BODY, body, &mut panel.scroll, body_h, |c, f, view| {
                     for (g, ty) in gs.iter().zip(&titles) {
@@ -161,7 +171,7 @@ impl Terminal {
                         let cr = Rect::new(r.x + PAD + x, view.at(*y), *w, CHIP_H);
                         chip(c, f, ID_SET_CHIP + i as Id, cr, &ch.label, ch.on, font);
                     }
-                    c.text(NOTE, Rect::new(r.x + PAD + 2.0, view.at(body_h - 16.0), inner, 16.0), Font::new(11.0, 400), T4, Align::Start);
+                    c.text(note(), Rect::new(r.x + PAD + 2.0, view.at(body_h - 16.0), inner, 16.0), Font::new(11.0, 400), T4, Align::Start);
                 });
             });
         });

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use winrust_common::{t, tf};
 use winrust_ui::core::App;
 use winrust_ui::frame::{Button, Cx, Req};
 use winrust_ui::gfx::Rect;
@@ -257,7 +258,7 @@ fn dragging_selects_and_ctrl_shift_c_copies() {
     let mut cx = Cx::default();
     assert!(w.t.press(0x43, true, true, false, &mut cx));
     assert_eq!(w.fake.clip.lock().unwrap().as_deref(), Some("world\nsecond"));
-    assert_eq!(toasts(&cx), ["Copied \u{b7} 2 lines"]);
+    assert_eq!(toasts(&cx), [tf!("Скопировано \u{b7} {} строк", "Copied \u{b7} {} lines", ja: "コピーしました \u{b7} {} 行", pt: "Copiado \u{b7} {} linhas", zh: "已复制 \u{b7} {} 行", 2)]);
     assert!(w.fake.written(0).is_empty(), "a copy is not typed");
 }
 
@@ -575,7 +576,8 @@ fn a_shell_that_cannot_start_still_has_a_tab_that_says_why() {
         let term = t.tabs[0].term.lock().unwrap();
         (term.first_line()..term.end_line()).filter_map(|l| term.line_text(l)).collect()
     };
-    assert!(text.iter().any(|l| l.contains("Could not start PowerShell 7")) && text.iter().any(|l| l.contains("no such file")));
+    let could_not_start = tf!("Не удалось запустить {}", "Could not start {}", ja: "{} を起動できませんでした", pt: "Não foi possível iniciar {}", zh: "无法启动 {}", "PowerShell 7");
+    assert!(text.iter().any(|l| l.contains(&could_not_start)) && text.iter().any(|l| l.contains("no such file")));
     *fake.fail.lock().unwrap() = None;
     t.press(VK_RETURN, false, false, false, &mut Cx::default());
     assert_eq!(fake.count(), 1);
@@ -840,7 +842,8 @@ fn help_is_the_terminal_s_own_block_and_goes_before_the_next_command() {
     let texts = w.texts();
     assert_eq!(texts.len(), 1);
     assert_eq!(texts[0].0, "help");
-    assert!(texts[0].1.starts_with("Try these:") && texts[0].1.contains("Ctrl+R"));
+    let try_these = t!("Попробуйте:", "Try these:", ja: "お試しください:", pt: "Experimente:", zh: "试试这些：");
+    assert!(texts[0].1.starts_with(try_these) && texts[0].1.contains("Ctrl+R"));
     w.enter("ls");
     w.answer("ls", "a b\r\n", 0);
     assert_eq!(w.texts().iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["help", "ls"]);
@@ -848,7 +851,7 @@ fn help_is_the_terminal_s_own_block_and_goes_before_the_next_command() {
     assert!(rows[0].header.is_some() && rows[1].header.is_none(), "the same folder is written once");
     // its menu copies it like any block
     w.t.block_command(rows[0].key, 1, &mut Cx::default());
-    assert!(w.fake.clip.lock().unwrap().as_deref().is_some_and(|c| c.starts_with("Try these:")));
+    assert!(w.fake.clip.lock().unwrap().as_deref().is_some_and(|c| c.starts_with(try_these)));
 }
 
 #[test]

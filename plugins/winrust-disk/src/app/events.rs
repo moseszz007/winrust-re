@@ -1,9 +1,10 @@
 //! The window's events as `winrust-ui` hands them over (the App impl): clicks, drags, keys, the wheel, messages, the timer, closing.
 use super::*;
+use winrust_common::t;
 
 impl App for Disk {
     fn title(&self) -> String {
-        "WinRust Disk".into()
+        t!("Диск WinRust", "WinRust Disk", ja: "WinRust ディスク", pt: "Disco WinRust", zh: "WinRust 磁盘").into()
     }
 
     fn min_size(&self) -> (f32, f32) {

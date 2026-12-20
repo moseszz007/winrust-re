@@ -38,7 +38,7 @@ unsafe extern "system" {
     fn StrCmpLogicalW(a: *const u16, b: *const u16) -> i32;
 }
 
-use winrust_common::wide_os as wide;
+use winrust_common::{t, wide_os as wide};
 
 /// Explorer's order: digits compare as numbers, case does not matter.
 fn natural(a: &str, b: &str) -> std::cmp::Ordering {
@@ -141,7 +141,10 @@ impl Folder {
                     op.DeleteItem(&item, None)?;
                     op.PerformOperations()?;
                     if op.GetAnyOperationsAborted()?.as_bool() {
-                        return Err(windows::core::Error::new(windows::core::HRESULT(0x8000_4004u32 as i32), "Recycle operation aborted"));
+                        return Err(windows::core::Error::new(
+                            windows::core::HRESULT(0x8000_4004u32 as i32),
+                            t!("Операция перемещения в Корзину прервана", "Recycle operation aborted", ja: "ごみ箱への移動が中止されました", pt: "Operação de mover para a Lixeira cancelada", zh: "移到回收站的操作已中止"),
+                        ));
                     }
                     Ok(())
                 })();
@@ -150,7 +153,7 @@ impl Folder {
             }
         })
         .join()
-        .map_err(|_| "Recycle worker panicked".to_string())?
+        .map_err(|_| t!("Поток перемещения в Корзину аварийно завершился", "Recycle worker panicked", ja: "ごみ箱への移動スレッドが異常終了しました", pt: "A thread de mover para a Lixeira falhou", zh: "回收站工作线程异常终止").to_string())?
     }
 }
 

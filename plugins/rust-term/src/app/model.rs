@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Button, Cx};
 use winrust_ui::gfx::Rect;
 use winrust_ui::widgets::field_model::Clip;
@@ -65,6 +66,15 @@ impl Disk for OnDisk<'_> {
 /// A line to send to the shell: what is a control character is a blank (an Escape or a Tab typed into a shell would not be text).
 pub(super) fn clean(line: &str) -> String {
     line.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().to_owned()
+}
+
+/// The toast of a copy: how many lines went to the clipboard.
+pub(super) fn copied_text(lines: usize) -> String {
+    if lines > 1 {
+        tf!("Скопировано \u{b7} {} строк", "Copied \u{b7} {} lines", ja: "コピーしました \u{b7} {} 行", pt: "Copiado \u{b7} {} linhas", zh: "已复制 \u{b7} {} 行", lines)
+    } else {
+        t!("Скопировано", "Copied", ja: "コピーしました", pt: "Copiado", zh: "已复制").to_owned()
+    }
 }
 
 /// The clicks that follow each other within this many milliseconds on the same cell are a double and a triple click.
@@ -209,7 +219,7 @@ impl Terminal {
     /// current one. A shell that cannot be started still gets its tab, which says why.
     pub fn open_tab(&mut self, profile: Option<usize>, folder: Option<PathBuf>, cx: &mut Cx) {
         let Some(p) = self.profiles.get(profile.unwrap_or(self.default)).or_else(|| self.profiles.first()).cloned() else {
-            cx.toast("No shell found", None);
+            cx.toast(t!("Оболочка не найдена", "No shell found", ja: "シェルが見つかりません", pt: "Nenhum shell encontrado", zh: "未找到 shell"), None);
             return;
         };
         let folder = folder.or_else(|| Some(PathBuf::from(&self.home)).filter(|h| !h.as_os_str().is_empty()));
@@ -241,7 +251,7 @@ impl Terminal {
                 pane.exit = Some(1);
                 {
                     let mut t = pane.term.lock().unwrap_or_else(|x| x.into_inner());
-                    t.feed(format!("\x1b[31mCould not start {}\x1b[0m\r\n{e}\r\n", pane.profile.name).as_bytes());
+                    t.feed(tf!("\x1b[31mНе удалось запустить {}\x1b[0m\r\n{}\r\n", "\x1b[31mCould not start {}\x1b[0m\r\n{}\r\n", ja: "\x1b[31m{} を起動できませんでした\x1b[0m\r\n{}\r\n", pt: "\x1b[31mNão foi possível iniciar {}\x1b[0m\r\n{}\r\n", zh: "\x1b[31m无法启动 {}\x1b[0m\r\n{}\r\n", pane.profile.name, e).as_bytes());
                 }
                 pane.failed = Some(e);
                 pane
@@ -275,10 +285,18 @@ impl Terminal {
             return true;
         }
         let what = match running.as_slice() {
-            [one] => format!("{one} is still running. Closing the window stops it."),
-            many => format!("{} commands are still running. Closing the window stops them.", many.len()),
+            [one] => tf!("{} всё ещё выполняется. Закрытие окна остановит его.", "{} is still running. Closing the window stops it.", ja: "{} はまだ実行中です。ウィンドウを閉じると停止します。", pt: "{} ainda está em execução. Fechar a janela irá interrompê-lo.", zh: "{} 仍在运行。关闭窗口将停止它。", one),
+            many => tf!("Выполняются команды ({}). Закрытие окна остановит их.", "{} commands are still running. Closing the window stops them.", ja: "{} 個のコマンドがまだ実行中です。ウィンドウを閉じると停止します。", pt: "{} comandos ainda estão em execução. Fechar a janela irá interrompê-los.", zh: "{} 个命令仍在运行。关闭窗口将停止它们。", many.len()),
         };
-        cx.dialog(TAG_CLOSE, Dialog::new("Close the terminal?", what, &["Cancel", "Close"]).icon("M12 4L2.8 20h18.4zM12 10v4M12 17h.01", true));
+        cx.dialog(
+            TAG_CLOSE,
+            Dialog::new(
+                t!("Закрыть терминал?", "Close the terminal?", ja: "ターミナルを閉じますか？", pt: "Fechar o terminal?", zh: "关闭终端？"),
+                what,
+                &[t!("Отмена", "Cancel", ja: "キャンセル", pt: "Cancelar", zh: "取消"), t!("Закрыть", "Close", ja: "閉じる", pt: "Fechar", zh: "关闭")],
+            )
+            .icon("M12 4L2.8 20h18.4zM12 10v4M12 17h.01", true),
+        );
         false
     }
 
@@ -367,7 +385,7 @@ impl Terminal {
     pub fn split(&mut self, profile: Option<usize>, cx: &mut Cx) {
         let Some(tab) = self.tabs.get(self.active) else { return };
         if tab.panes.len() >= super::tab::MAX_PANES {
-            cx.toast("Two panes per tab for now", None);
+            cx.toast(t!("Пока что две панели на вкладку", "Two panes per tab for now", ja: "当面は 1 タブに 2 ペインまでです", pt: "Por enquanto, dois painéis por aba", zh: "目前每个标签页最多两个窗格"), None);
             return;
         }
         let src = tab.pane();
@@ -505,7 +523,7 @@ impl Terminal {
         };
         if (to - self.px).abs() > f32::EPSILON {
             self.change(|s| s.px = to, cx);
-            cx.toast(format!("Text size {}", to as u32), None);
+            cx.toast(tf!("Размер текста {}", "Text size {}", ja: "文字サイズ {}", pt: "Tamanho do texto {}", zh: "文字大小 {}", to as u32), None);
         }
         cx.invalidate();
     }
@@ -703,7 +721,7 @@ impl Terminal {
         }
         let lines = text.lines().count();
         self.be.set_clipboard(&text);
-        cx.toast(if lines > 1 { format!("Copied \u{b7} {lines} lines") } else { "Copied".to_owned() }, None);
+        cx.toast(copied_text(lines), None);
         true
     }
 

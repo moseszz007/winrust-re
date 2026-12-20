@@ -35,10 +35,13 @@ pub(crate) unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> i32 {
     DwmGetWindowAttribute(h, 14, &mut cloaked as *mut _ as *mut _, 4);
     let mut cls = [0u16; 32];
     let n = GetClassNameW(h, cls.as_mut_ptr(), 32) as usize;
-    let ours = matches!(String::from_utf16_lossy(&cls[..n]).as_str(), "topbar" | "topbar_extra");
+    let class = String::from_utf16_lossy(&cls[..n]);
+    let ours = matches!(class.as_str(), "topbar" | "topbar_extra");
     let skipped = SKIP.with_borrow(|s| s.contains(&h));
+    // a minimized UWP app gets suspended and its frame cloaked: Windows keeps its taskbar button, so keep ours too
+    let uwp_min = cloaked != 0 && IsIconic(h) != 0 && class == "ApplicationFrameWindow";
     // a Store app's frame parked (minimized) on another of the bar's own desktops is still in Windows' lists: not here
-    if IsWindowVisible(h) != 0 && GetWindow(h, GW_OWNER).is_null() && cloaked == 0 && !ours && winrust_common::desktop::listed(GetWindowTextLengthW(h) > 0, ex) && app_style(ex) && !skipped && !desks_win::elsewhere(h) {
+    if IsWindowVisible(h) != 0 && GetWindow(h, GW_OWNER).is_null() && (cloaked == 0 || uwp_min) && !ours && winrust_common::desktop::listed(GetWindowTextLengthW(h) > 0, ex) && app_style(ex) && !skipped && !desks_win::elsewhere(h) {
         (*(lp as *mut Vec<HWND>)).push(h);
     }
     1

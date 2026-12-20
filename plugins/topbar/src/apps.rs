@@ -586,8 +586,8 @@ pub fn pin_dropped(files: &[String]) {
     let name = |p: &str| std::path::Path::new(p).file_stem().unwrap_or_default().to_string_lossy().to_string();
     note(&match added.len() {
         0 => t!("Уже в Пуске", "Already in Start", ja: "すでにスタートにあります", pt: "Já está no Iniciar", zh: "已在开始菜单中").to_string(),
-        1 => format!("Added to Start: {}", name(added[0])),
-        n => format!("Added {n} items to Start"),
+        1 => tf!("Добавлено в Пуск: {}", "Added to Start: {}", ja: "スタートに追加しました: {}", pt: "Adicionado ao Iniciar: {}", zh: "已添加到开始菜单：{}", name(added[0])),
+        n => tf!("Добавлено в Пуск элементов: {}", "Added to Start: {} items", ja: "スタートに {} 項目を追加しました", pt: "Adicionado ao Iniciar: {} itens", zh: "已向开始菜单添加 {} 个项目", n),
     });
 }
 

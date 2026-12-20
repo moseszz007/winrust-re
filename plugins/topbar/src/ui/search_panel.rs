@@ -726,6 +726,15 @@ fn split_args(args: &str) -> Vec<String> {
 /// Runs a command the way the Run box does: environment variables expanded, a bare name looked up on PATH, the arguments passed on.
 fn run_command(cmd: &str, admin: bool) {
     let (exe, args) = split_command(&crate::expand_env(cmd), |p| std::path::Path::new(p).exists());
+    // Argus, when installed, is the task manager that a plain `taskmgr` / `taskmgr.exe` starts.
+    if args.trim().is_empty()
+        && std::path::Path::new(&exe).file_name().is_some_and(|n| n.eq_ignore_ascii_case("taskmgr") || n.eq_ignore_ascii_case("taskmgr.exe"))
+        && let Some(argus) = crate::argus::exe()
+    {
+        // SAFETY: `open` hands the program to the desktop user's token.
+        unsafe { crate::open(&crate::wide(&argus.to_string_lossy())) };
+        return;
+    }
     // SAFETY: a lookup on PATH.
     let target = unsafe { crate::resolve_cmd(&exe) };
     match start_of(target, &args, admin) {
@@ -765,8 +774,13 @@ fn commands(q: &str) -> Vec<Row> {
         .filter(|(name, sub, _)| q.is_empty() || format!("{name} {sub}").to_lowercase().contains(q))
         .map(|(name, sub, d)| {
             // the tools with a real icon of their own show it
-            let glyph = if d.is_empty() { // SAFETY: a path lookup.
-            Glyph::Shell(unsafe { crate::resolve_cmd(name) }) } else { Glyph::Path(d) };
+            let glyph = if name == "taskmgr" && let Some(a) = crate::argus::exe() {
+                Glyph::Shell(a.to_string_lossy().into_owned())
+            } else if d.is_empty() { // SAFETY: a path lookup.
+                Glyph::Shell(unsafe { crate::resolve_cmd(name) })
+            } else {
+                Glyph::Path(d)
+            };
             Row { name: name.to_string(), sub: sub.to_string(), action: run, glyph, run: Run::Cmd(name.to_string()) }
         })
         .collect()

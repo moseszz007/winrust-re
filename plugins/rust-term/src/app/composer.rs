@@ -2,6 +2,7 @@
 //! has the caret, the selection, the word keys and the undo of every field of the suite); this adds what a command line has: the history
 //! of what was run (Up and Down, the grey suggestion that Right accepts, Ctrl+R) and the popup of completions. It knows nothing of the
 //! shell, the disk or the window: what a key means is told with [`Out`], and the model does the rest (`complete` brings the items).
+use winrust_common::t;
 use winrust_ui::frame::Mods;
 use winrust_ui::widgets::field_model::{Clip, Ev, TextField};
 
@@ -26,9 +27,9 @@ impl Kind {
     #[must_use]
     pub fn meta(self) -> &'static str {
         match self {
-            Kind::Command => "command",
-            Kind::Dir => "folder",
-            Kind::File => "file",
+            Kind::Command => t!("команда", "command", ja: "コマンド", pt: "comando", zh: "命令"),
+            Kind::Dir => t!("папка", "folder", ja: "フォルダー", pt: "pasta", zh: "文件夹"),
+            Kind::File => t!("файл", "file", ja: "ファイル", pt: "arquivo", zh: "文件"),
             Kind::History => "",
         }
     }

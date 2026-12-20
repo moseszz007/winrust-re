@@ -290,7 +290,8 @@ pub(crate) unsafe fn load_pins() {
     // once: a File Explorer button for the installed file manager (the marker keeps an unpinned one gone), unless the user's own
     // File Explorer pin is already that button
     let marker = appdata_file("topbar-explorer-pin.txt");
-    if let Some(rx) = winrust_common::installed(r"rust-explorer\rust-explorer.exe").filter(|_| !marker.exists()) {
+    let pin_target = replacement.clone().or_else(|| winrust_common::installed(r"rust-explorer\rust-explorer.exe"));
+    if let Some(rx) = pin_target.filter(|_| !marker.exists()) {
         if !suppressed && !PINS.with_borrow(|p| p.iter().any(|p| p.file_manager)) {
             pin_exe(&rx.to_string_lossy(), "");
         }
@@ -698,7 +699,7 @@ pub(crate) unsafe fn pin_exe_named(path: &str, args: &str, name: Option<&str>) {
         let aumid = lnk.as_deref().map_or_else(String::new, |l| lnk_aumid(l).to_lowercase());
         file_manager::is_alias(lnk.as_deref(), &exe, &args, &aumid, rx)
     });
-    let name = if manager.is_some() { Some(file_manager::NAME) } else { name };
+    let name = if manager.is_some() { Some(file_manager::name()) } else { name };
     if let Some(rx) = &manager {
         if !set_manager_unpinned(false) || PINS.with_borrow(|p| p.iter().any(|p| p.file_manager)) {
             return;

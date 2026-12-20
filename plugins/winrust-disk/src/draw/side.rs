@@ -1,5 +1,6 @@
 //! The details panel at the right: the drive, the item in focus, the biggest of the level.
 use super::*;
+use winrust_common::{t, tf};
 
 impl Disk {
     // -----------------------------------------------------------------------------------------------------------------
@@ -50,7 +51,7 @@ impl Disk {
 
         // the drive: its name and how full it is, a bar split by category, the legend
         c.text(&label, Rect::new(x, v.at(y), w, 16.0), font(13.0, 600), ui::T1, Align::Start);
-        let ut = format!("{} of {}", human(drive_used), human(total));
+        let ut = tf!("{} из {}", "{} of {}", ja: "{} / {}", pt: "{} de {}", zh: "{} / {}", human(drive_used), human(total));
         c.text(&ut, Rect::new(x, v.at(y), w, 16.0), font(12.0, 400).tabular(), ui::T3, Align::End);
         y += 16.0 + 10.0;
         let bar = Rect::new(x, v.at(y), w, 10.0);
@@ -85,9 +86,9 @@ impl Disk {
             let mut entries: Vec<(String, Rgba, String, bool)> = cats.iter().map(|c0| (c0.label().to_string(), look::rgb(look::cat_color(*c0)), human(self.data.as_ref().map_or(0, |d| d.totals[*c0 as usize])), true)).collect();
             // (a remainder under half a percent of the drive is too thin to show on the bar and is left out of the legend)
             if unattributed.saturating_mul(200) >= total && unattributed > 0 {
-                entries.push(("Unaccounted".into(), Rgba::white(0.28), human(unattributed), false));
+                entries.push((t!("Неучтено", "Unaccounted", ja: "未計上", pt: "Não contabilizado", zh: "未计入").into(), Rgba::white(0.28), human(unattributed), false));
             }
-            entries.push(("Free".into(), Rgba::white(0.14), human(free), false));
+            entries.push((t!("Свободно", "Free", ja: "空き", pt: "Livre", zh: "可用").into(), Rgba::white(0.14), human(free), false));
             // wrapped, 24 high, 2 apart, 6 in from the edges of the 280 they stand in
             let (mut lx, mut ly) = (x - 6.0, y);
             for (k, (name, tone, size, is_cat)) in entries.iter().enumerate() {
@@ -117,7 +118,11 @@ impl Disk {
             }
             y = ly + 24.0;
         } else {
-            let note = if self.scanning() { "Sorting by type as the scan goes…" } else { "Scan the drive to see what takes the space." };
+            let note = if self.scanning() {
+                t!("Сортировка по типу по мере сканирования…", "Sorting by type as the scan goes…", ja: "スキャン中に種類で並べ替えています…", pt: "Classificando por tipo conforme a verificação avança…", zh: "扫描过程中按类型排序…")
+            } else {
+                t!("Просканируйте диск, чтобы увидеть, что занимает место.", "Scan the drive to see what takes the space.", ja: "ドライブをスキャンして、何が容量を使っているか確認します。", pt: "Verifique a unidade para ver o que ocupa o espaço.", zh: "扫描驱动器以查看空间被什么占用。")
+            };
             let nf = font(12.5, 400);
             let lines = c.lines(note, nf, w).max(1);
             for (i, l) in wrap(c, note, nf, w).iter().enumerate() {
@@ -163,7 +168,11 @@ impl Disk {
         c.text_fit(&path, Rect::new(tx, v.at(y + name_lines * 16.9 + 2.0), w - 46.0, 14.5), font(12.0, 400), ui::T3, Align::Start);
         y += hdr + 12.0;
         // the size, big, and what share it is
-        let share = if at_root { format!("{}% full · {}", (drive_used as f64 / total.max(1) as f64 * 100.0).round(), human(total)) } else { format!("{} of {}:", pct(size, used), self.letter()) };
+        let share = if at_root {
+            tf!("заполнено на {}% · {}", "{}% full · {}", ja: "{}% 使用 · {}", pt: "{}% cheio · {}", zh: "已用 {}% · {}", (drive_used as f64 / total.max(1) as f64 * 100.0).round(), human(total))
+        } else {
+            tf!("{} от {}:", "{} of {}:", ja: "{} / {}:", pt: "{} de {}:", zh: "{} / {}：", pct(size, used), self.letter())
+        };
         let bigf = font(26.0, 600).tracking(-0.02).tabular();
         let bw = c.measure(&human(size), bigf).ceil();
         c.text(&human(size), Rect::new(x, v.at(y), bw + 2.0, 31.5), bigf, ui::T1, Align::Start);
@@ -173,9 +182,18 @@ impl Disk {
         let parent_path = if id == ROOT { String::new() } else { data.path(data.tree.recs.get(&id).map_or(ROOT, |r| r.parent)) };
         let (fc, dc) = data.counts(id);
         let facts: [(&str, String); 3] = if is_file {
-            [("Type", format!("{} file", name.rsplit_once('.').map_or(String::new(), |(_, e)| e.to_uppercase()))), ("Category", cat.label().to_string()), ("In", parent_path)]
+            let ext = name.rsplit_once('.').map_or(String::new(), |(_, e)| e.to_uppercase());
+            [
+                (t!("Тип", "Type", ja: "種類", pt: "Tipo", zh: "类型"), tf!("файл {}", "{} file", ja: "{} ファイル", pt: "arquivo {}", zh: "{} 文件", ext)),
+                (t!("Категория", "Category", ja: "カテゴリ", pt: "Categoria", zh: "类别"), cat.label().to_string()),
+                (t!("В", "In", ja: "場所", pt: "Em", zh: "位置"), parent_path),
+            ]
         } else {
-            [("Files", look::grouped(u64::from(fc))), ("Folders", look::grouped(u64::from(dc))), ("Biggest type", cat.label().to_string())]
+            [
+                (t!("Файлы", "Files", ja: "ファイル", pt: "Arquivos", zh: "文件"), look::grouped(u64::from(fc))),
+                (t!("Папки", "Folders", ja: "フォルダー", pt: "Pastas", zh: "文件夹"), look::grouped(u64::from(dc))),
+                (t!("Основной тип", "Biggest type", ja: "最大の種類", pt: "Maior tipo", zh: "最大类型"), cat.label().to_string()),
+            ]
         };
         for (k, val) in &facts {
             c.text(k, Rect::new(x, v.at(y), w, 15.1), font(12.5, 400), ui::T3, Align::Start);
@@ -186,13 +204,23 @@ impl Disk {
         y += 12.0 - 7.0;
         // the actions: Open and Show and Delete for an item, Show for the folder
         let acts: Vec<Act> = match focus {
-            Some(fid) if is_file => vec![("Show", look::ICON_FOLDER, A_SHOW, Some(fid), false, "Show in the file manager"), ("Delete…", look::ICON_TRASH, A_DELETE, Some(fid), true, "Delete (Del)")],
-            Some(fid) => vec![
-                ("Open", look::ICON_OPEN, A_OPEN, Some(fid), false, "Open this folder"),
-                ("Show", look::ICON_FOLDER, A_SHOW, Some(fid), false, "Show in the file manager"),
-                ("Delete…", look::ICON_TRASH, A_DELETE, Some(fid), true, "Delete (Del)"),
+            Some(fid) if is_file => vec![
+                (t!("Показать", "Show", ja: "表示", pt: "Mostrar", zh: "显示"), look::ICON_FOLDER, A_SHOW, Some(fid), false, t!("Показать в файловом менеджере", "Show in the file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示")),
+                (t!("Удалить…", "Delete…", ja: "削除…", pt: "Excluir…", zh: "删除…"), look::ICON_TRASH, A_DELETE, Some(fid), true, t!("Удалить (Del)", "Delete (Del)", ja: "削除 (Del)", pt: "Excluir (Del)", zh: "删除 (Del)")),
             ],
-            None => vec![("Show in file manager", look::ICON_FOLDER, A_SHOW, None, false, "Open this folder in the file manager")],
+            Some(fid) => vec![
+                (t!("Открыть", "Open", ja: "開く", pt: "Abrir", zh: "打开"), look::ICON_OPEN, A_OPEN, Some(fid), false, t!("Открыть эту папку", "Open this folder", ja: "このフォルダーを開く", pt: "Abrir esta pasta", zh: "打开此文件夹")),
+                (t!("Показать", "Show", ja: "表示", pt: "Mostrar", zh: "显示"), look::ICON_FOLDER, A_SHOW, Some(fid), false, t!("Показать в файловом менеджере", "Show in the file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示")),
+                (t!("Удалить…", "Delete…", ja: "削除…", pt: "Excluir…", zh: "删除…"), look::ICON_TRASH, A_DELETE, Some(fid), true, t!("Удалить (Del)", "Delete (Del)", ja: "削除 (Del)", pt: "Excluir (Del)", zh: "删除 (Del)")),
+            ],
+            None => vec![(
+                t!("Показать в файловом менеджере", "Show in file manager", ja: "ファイルマネージャーで表示", pt: "Mostrar no gerenciador de arquivos", zh: "在文件管理器中显示"),
+                look::ICON_FOLDER,
+                A_SHOW,
+                None,
+                false,
+                t!("Открыть эту папку в файловом менеджере", "Open this folder in the file manager", ja: "このフォルダーをファイルマネージャーで開く", pt: "Abrir esta pasta no gerenciador de arquivos", zh: "在文件管理器中打开此文件夹"),
+            )],
         };
         self.acts = acts.iter().map(|a| (a.2, a.3)).collect();
         let flex: Vec<f32> = acts.iter().map(|a| if acts.len() == 1 { 1.0 } else if a.4 { 1.2 } else { 1.0 }).collect();
@@ -240,8 +268,8 @@ impl Disk {
             c.fill(Rect::new(x, v.at(y), w, 1.0), 0.0, Rgba::white(0.07));
             y += 1.0 + 16.0;
             let title = match focus.filter(|&fid| data.is_dir(fid)) {
-                Some(fid) => format!("Biggest inside {}", data.name(fid)),
-                None => "Biggest here".to_string(),
+                Some(fid) => tf!("Крупнейшее в {}", "Biggest inside {}", ja: "{} 内の最大項目", pt: "Maiores em {}", zh: "{} 中最大的项目", data.name(fid)),
+                None => t!("Крупнейшее здесь", "Biggest here", ja: "ここでの最大項目", pt: "Maiores aqui", zh: "此处最大项").to_string(),
             };
             c.text(&title, Rect::new(x, v.at(y), w, 14.5), font(12.0, 600), ui::T3, Align::Start);
             y += 14.5 + 4.0 + 4.0;

@@ -322,6 +322,12 @@ pub fn reanchor(id: Id, a: Anchor) {
     });
 }
 
+/// Where the open panel is anchored: for a panel that replaces it in place (the volume mixer from quick settings).
+#[must_use]
+pub fn anchor() -> Option<Anchor> {
+    with(|h| h.popup.as_ref().filter(|p| !p.is_closing()).map(|p| p.anchor)).flatten()
+}
+
 /// The panel is open (and not on its way out).
 #[must_use]
 pub fn is_open(id: Id) -> bool {

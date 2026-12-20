@@ -1,5 +1,6 @@
 //! Painting the command palette (the design's `.pal`): the window dimmed, a card of 520 at the top middle with the field, "Esc", and the
 //! commands the text leaves, the part of each name up to where the text was found in the accent, its keys at the right.
+use winrust_common::t;
 use winrust_ui::anim::{EASE, SPRING};
 use winrust_ui::frame::{Frame, Id};
 use winrust_ui::gfx::{Align, Canvas, Font, Rect, Rgba};
@@ -53,11 +54,11 @@ impl Terminal {
                 c.mono_text("Esc", r.x + r.w - 16.0 - esc_w, r.y + (HEAD_H - mono.1) / 2.0, mono, 11.0, false, false, T4);
                 let field = Rect::new(r.x + 16.0 + 16.0 + 10.0, r.y, (r.w - 42.0 - 16.0 - esc_w - 10.0).max(40.0), HEAD_H);
                 let style = FieldStyle { font: Font::new(14.0, 400), icon: None, clear: false, bare: true, radius: 0.0, pad: 0.0 };
-                field_with(c, f, ID_PAL_FIELD, field, &mut p.tf, "Type a command", &style);
+                field_with(c, f, ID_PAL_FIELD, field, &mut p.tf, t!("Введите команду", "Type a command", ja: "コマンドを入力", pt: "Digite um comando", zh: "输入命令"), &style);
                 c.fill(Rect::new(r.x, r.y + HEAD_H, r.w, 1.0), 0.0, Rgba::white(0.07));
                 let list = Rect::new(r.x, r.y + HEAD_H + 1.0, r.w, list_h);
                 if shown.is_empty() {
-                    c.text("No commands match", list, Font::new(13.0, 400), T3, Align::Center);
+                    c.text(t!("Нет подходящих команд", "No commands match", ja: "一致するコマンドはありません", pt: "Nenhum comando corresponde", zh: "没有匹配的命令"), list, Font::new(13.0, 400), T3, Align::Center);
                     return;
                 }
                 let qn = p.query().trim().chars().count();

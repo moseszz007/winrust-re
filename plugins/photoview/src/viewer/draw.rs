@@ -1,6 +1,7 @@
 //! How the viewer is drawn (PhotoViewer.html): the caption, the stage with the picture, the arrows, the navigator and the zoom
 //! HUD, the cards of a broken picture, an empty window and a drop, the filmstrip and the details panel.
 use super::*;
+use winrust_common::{dot, t, tf};
 
 // ---------------------------------------------------------------------------------------------------------------------
 // drawing: the caption
@@ -43,8 +44,8 @@ fn tool(c: &mut Canvas<'_>, f: &mut Frame<'_>, id: Id, r: Rect, icon: Option<&'s
 impl Viewer {
     pub(super) fn draw_caption(&mut self, c: &mut Canvas<'_>, f: &mut Frame<'_>, w: f32) {
         let n = self.n();
-        let name = self.current().map_or_else(|| "Photo viewer".to_string(), |e| e.name.clone());
-        let pos = if n > 0 { format!("{} of {n}", self.index() + 1) } else { String::new() };
+        let name = self.current().map_or_else(|| t!("Просмотр фотографий", "Photo viewer", ja: "フォト ビューアー", pt: "Visualizador de fotos", zh: "照片查看器").to_string(), |e| e.name.clone());
+        let pos = if n > 0 { tf!("{} из {}", "{} of {}", ja: "{} / {}", pt: "{} de {}", zh: "{} / {}", self.index() + 1, n) } else { String::new() };
         let has_pic = self.shown_gpu().is_some();
         let label = match self.geo() {
             Some(g) if has_pic => zoom_label(self.zm, g.fit()),
@@ -82,26 +83,26 @@ impl Viewer {
                 c.ring(r.inset(-3.0), 11.0, 2.0, ui_look::focus_ring().fade(0.9));
             }
         };
-        small(c, f, ID_ZOOM_OUT, Rect::new(g.x + 2.0, 10.0, 30.0, 28.0), look::ICON_MINUS, "Zoom out (−)");
+        small(c, f, ID_ZOOM_OUT, Rect::new(g.x + 2.0, 10.0, 30.0, 28.0), look::ICON_MINUS, t!("Уменьшить (−)", "Zoom out (−)", ja: "縮小 (−)", pt: "Diminuir zoom (−)", zh: "缩小 (−)"));
         let zr = Rect::new(g.x + 34.0, 10.0, zc_w, 28.0);
         let hot = f.focusable(ID_ZOOM, zr);
         f.hand();
-        f.tip("Fit ↔ 100% (F, 1)");
+        f.tip(t!("Вписать ↔ 100% (F, 1)", "Fit ↔ 100% (F, 1)", ja: "全体表示 ↔ 100% (F, 1)", pt: "Ajustar ↔ 100% (F, 1)", zh: "适应 ↔ 100% (F, 1)"));
         c.fill(zr, 8.0, Rgba::white(0.1 * hot.hover));
         c.text(&label, zr, zf, ui_look::T1, Align::Center);
         if hot.focus {
             c.ring(zr.inset(-3.0), 11.0, 2.0, ui_look::focus_ring().fade(0.9));
         }
-        small(c, f, ID_ZOOM_IN, Rect::new(zr.x + zr.w + 2.0, 10.0, 30.0, 28.0), look::ICON_PLUS, "Zoom in (+)");
+        small(c, f, ID_ZOOM_IN, Rect::new(zr.x + zr.w + 2.0, 10.0, 30.0, 28.0), look::ICON_PLUS, t!("Увеличить (+)", "Zoom in (+)", ja: "拡大 (+)", pt: "Aumentar zoom (+)", zh: "放大 (+)"));
         // a hairline, then the four buttons, 10 apart
         let sep = g.x + g.w + 10.0 + 4.0;
         c.fill(Rect::new(sep, 14.0, 1.0, 20.0), 0.0, Rgba::white(0.08));
         let x0 = sep + 1.0 + 4.0 + 10.0;
         let more = f.menu_open();
-        tool(c, f, ID_ROTATE, Rect::new(x0, 8.0, 32.0, 32.0), Some(look::ICON_ROTATE), "Rotate (R)", false, false);
-        tool(c, f, ID_INFO, Rect::new(x0 + 42.0, 8.0, 32.0, 32.0), Some(look::ICON_INFO), "Details (I)", self.info, false);
-        tool(c, f, ID_DELETE, Rect::new(x0 + 84.0, 8.0, 32.0, 32.0), Some(look::ICON_TRASH), "Move to Recycle Bin (Del)", false, true);
-        tool(c, f, ID_MORE, Rect::new(x0 + 126.0, 8.0, 32.0, 32.0), None, "More", more, false);
+        tool(c, f, ID_ROTATE, Rect::new(x0, 8.0, 32.0, 32.0), Some(look::ICON_ROTATE), t!("Повернуть (R)", "Rotate (R)", ja: "回転 (R)", pt: "Girar (R)", zh: "旋转 (R)"), false, false);
+        tool(c, f, ID_INFO, Rect::new(x0 + 42.0, 8.0, 32.0, 32.0), Some(look::ICON_INFO), t!("Сведения (I)", "Details (I)", ja: "詳細 (I)", pt: "Detalhes (I)", zh: "详细信息 (I)"), self.info, false);
+        tool(c, f, ID_DELETE, Rect::new(x0 + 84.0, 8.0, 32.0, 32.0), Some(look::ICON_TRASH), t!("Переместить в Корзину (Del)", "Move to Recycle Bin (Del)", ja: "ごみ箱に移動 (Del)", pt: "Mover para a Lixeira (Del)", zh: "移到回收站 (Del)"), false, true);
+        tool(c, f, ID_MORE, Rect::new(x0 + 126.0, 8.0, 32.0, 32.0), None, t!("Ещё", "More", ja: "その他", pt: "Mais", zh: "更多"), more, false);
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -284,19 +285,23 @@ impl Viewer {
                 c.ring(tile, 20.0, 1.0, Rgba::white(0.08));
                 c.icon(look::ICON_BAD, (tile.cx(), tile.cy()), 30.0, 1.7, ui_look::T3, 0.0);
                 let ty = top + 72.0 + 14.0;
-                let title = format!("Can’t open {name}");
+                let title = tf!("Не удалось открыть {}", "Can’t open {}", ja: "{} を開けません", pt: "Não foi possível abrir {}", zh: "无法打开 {}", name);
                 c.text_fit(&title, Rect::new(x - 210.0, ty, 420.0, 19.0), tf, ui_look::T1, Align::Center);
                 for (i, line) in wrap_lines(c, msg, mf, 420.0).iter().enumerate() {
                     c.text(line, Rect::new(x - 210.0, ty + 19.0 + 6.0 + i as f32 * 19.5, 420.0, 19.5), mf, ui_look::T2, Align::Center);
                 }
                 let by = ty + text_h + 14.0 + 4.0;
                 let lw = |c: &mut Canvas<'_>, l: &str| c.measure(l, Font::new(13.0, 600)).ceil() + 28.0;
-                let (w1, w2) = (lw(c, "Show in folder"), lw(c, "Next picture"));
+                let (show, next) = (
+                    t!("Показать в папке", "Show in folder", ja: "フォルダーで表示", pt: "Mostrar na pasta", zh: "在文件夹中显示"),
+                    t!("Следующее изображение", "Next picture", ja: "次の画像", pt: "Próxima imagem", zh: "下一张图片"),
+                );
+                let (w1, w2) = (lw(c, show), lw(c, next));
                 let total_w = w1 + if can_next { 8.0 + w2 } else { 0.0 };
                 let bx = x - total_w / 2.0;
-                button::button(c, f, ID_ERR_SHOW, Rect::new(bx, by, w1, 34.0), "Show in folder", Kind::Quiet);
+                button::button(c, f, ID_ERR_SHOW, Rect::new(bx, by, w1, 34.0), show, Kind::Quiet);
                 if can_next {
-                    button::button(c, f, ID_ERR_NEXT, Rect::new(bx + w1 + 8.0, by, w2, 34.0), "Next picture", Kind::Accent);
+                    button::button(c, f, ID_ERR_NEXT, Rect::new(bx + w1 + 8.0, by, w2, 34.0), next, Kind::Accent);
                 }
             });
         });
@@ -327,10 +332,29 @@ impl Viewer {
                     c.ring(front, 10.0, 3.0, Rgba::pure_white(0.9));
                 });
                 let ty = top + 80.0 + 16.0;
-                c.text("No picture open", Rect::new(x - 250.0, ty, 500.0, 21.0), Font::new(17.0, 600), ui_look::T1, Align::Center);
-                c.text("Open a picture with this program, or drop one here", Rect::new(x - 250.0, ty + 27.0, 500.0, 16.0), ui_look::BODY, ui_look::T2, Align::Center);
-                let bw = c.measure("Browse Pictures", Font::new(13.0, 600)).ceil() + 32.0;
-                button::button(c, f, ID_BROWSE, Rect::new(x - bw / 2.0, ty + 43.0 + 16.0, bw, 36.0), "Browse Pictures", Kind::Accent);
+                c.text(
+                    t!("Изображение не открыто", "No picture open", ja: "画像が開かれていません", pt: "Nenhuma imagem aberta", zh: "未打开图片"),
+                    Rect::new(x - 250.0, ty, 500.0, 21.0),
+                    Font::new(17.0, 600),
+                    ui_look::T1,
+                    Align::Center,
+                );
+                c.text(
+                    t!(
+                        "Откройте изображение в этой программе или перетащите его сюда",
+                        "Open a picture with this program, or drop one here",
+                        ja: "このプログラムで画像を開くか、ここにドロップしてください",
+                        pt: "Abra uma imagem com este programa ou solte uma aqui",
+                        zh: "用此程序打开图片，或将图片拖放到这里"
+                    ),
+                    Rect::new(x - 250.0, ty + 27.0, 500.0, 16.0),
+                    ui_look::BODY,
+                    ui_look::T2,
+                    Align::Center,
+                );
+                let browse = t!("Выбрать изображение", "Browse Pictures", ja: "画像を選択", pt: "Escolher imagem", zh: "选择图片");
+                let bw = c.measure(browse, Font::new(13.0, 600)).ceil() + 32.0;
+                button::button(c, f, ID_BROWSE, Rect::new(x - bw / 2.0, ty + 43.0 + 16.0, bw, 36.0), browse, Kind::Accent);
             });
         });
     }
@@ -346,7 +370,7 @@ impl Viewer {
                 c.dashed_round(r, 18.0, 2.0, 3.0, 3.0, acc.fade(0.8));
                 let top = r.cy() - 44.0;
                 c.icon(look::ICON_DROP, (r.cx(), top + 17.0), 34.0, 1.8, acc, 0.0);
-                c.text("Drop to open", Rect::new(r.x, top + 44.0, r.w, 18.0), Font::new(15.0, 600), ui_look::T1, Align::Center);
+                c.text(t!("Перетащите, чтобы открыть", "Drop to open", ja: "ドロップして開く", pt: "Solte para abrir", zh: "拖放到此处以打开"), Rect::new(r.x, top + 44.0, r.w, 18.0), Font::new(15.0, 600), ui_look::T1, Align::Center);
                 c.text("JPEG, PNG, WebP, GIF, BMP", Rect::new(r.x, top + 72.0, r.w, 16.0), ui_look::BODY, ui_look::T2, Align::Center);
             });
         });
@@ -422,11 +446,25 @@ impl Viewer {
         let g = self.gpu.get(&e.path);
         let dash = || "—".to_string();
         let (dims, mp) = g.map_or((dash(), dash()), |g| {
-            (format!("{} × {}", g.meta.width, g.meta.height), format!("{:.1} MP", f64::from(g.meta.width) * f64::from(g.meta.height) / 1e6))
+            let mp = format!("{:.1}", f64::from(g.meta.width) * f64::from(g.meta.height) / 1e6);
+            let mp = if dot!() { mp } else { mp.replace('.', ",") };
+            (format!("{} × {}", g.meta.width, g.meta.height), tf!("{} Мп", "{} MP", ja: "{} MP", pt: "{} MP", zh: "{} MP", mp))
         });
-        let mut v = vec![("Dimensions", dims), ("Resolution", mp), ("Size", fmt_size(e.size)), ("Modified", fmt_modified(e.modified)), ("Folder", self.where_.clone())];
+        let mut v = vec![
+            (t!("Размеры", "Dimensions", ja: "大きさ", pt: "Dimensões", zh: "尺寸"), dims),
+            (t!("Разрешение", "Resolution", ja: "解像度", pt: "Resolução", zh: "分辨率"), mp),
+            (t!("Размер", "Size", ja: "サイズ", pt: "Tamanho", zh: "大小"), fmt_size(e.size)),
+            (t!("Изменён", "Modified", ja: "更新日時", pt: "Modificado", zh: "修改时间"), fmt_modified(e.modified)),
+            (t!("Папка", "Folder", ja: "フォルダー", pt: "Pasta", zh: "文件夹"), self.where_.clone()),
+        ];
         if let Some(m) = g.map(|g| &g.meta) {
-            for (k, val) in [("Taken", m.taken.clone()), ("Camera", m.camera.clone()), ("Lens", m.lens.clone()), ("Exposure", m.exposure.clone()), ("ISO", m.iso.map(|i| i.to_string()))] {
+            for (k, val) in [
+                (t!("Снято", "Taken", ja: "撮影日時", pt: "Capturado", zh: "拍摄时间"), m.taken.clone()),
+                (t!("Камера", "Camera", ja: "カメラ", pt: "Câmera", zh: "相机"), m.camera.clone()),
+                (t!("Объектив", "Lens", ja: "レンズ", pt: "Lente", zh: "镜头"), m.lens.clone()),
+                (t!("Выдержка", "Exposure", ja: "シャッタースピード", pt: "Exposição", zh: "曝光时间"), m.exposure.clone()),
+                ("ISO", m.iso.map(|i| i.to_string())),
+            ] {
                 v.extend(val.map(|s| (k, s)));
             }
         }
@@ -461,8 +499,8 @@ impl Viewer {
             if let Some(pal) = palette {
                 c.fill(Rect::new(x, y, w, 1.0), 0.0, Rgba::white(0.06));
                 y += 1.0 + 16.0;
-                c.text("Colors", Rect::new(x, y, 120.0, 16.0), Font::new(13.0, 600), ui_look::T1, Align::Start);
-                c.text("Click to copy", Rect::new(x + w - 120.0, y, 120.0, 16.0), Font::new(12.0, 400), ui_look::T3, Align::End);
+                c.text(t!("Цвета", "Colors", ja: "色", pt: "Cores", zh: "颜色"), Rect::new(x, y, 120.0, 16.0), Font::new(13.0, 600), ui_look::T1, Align::Start);
+                c.text(t!("Нажмите, чтобы скопировать", "Click to copy", ja: "クリックしてコピー", pt: "Clique para copiar", zh: "点击复制"), Rect::new(x + w - 120.0, y, 120.0, 16.0), Font::new(12.0, 400), ui_look::T3, Align::End);
                 y += 16.0 + 10.0;
                 let sw = (w - 4.0 * 8.0) / 5.0;
                 for (i, col) in pal.iter().enumerate() {
@@ -480,10 +518,10 @@ impl Viewer {
             c.fill(Rect::new(x, y, w, 1.0), 0.0, Rgba::white(0.06));
             y += 1.0 + 16.0;
             if has_pic {
-                wide_button(c, f, ID_WALL, Rect::new(x, y, w, 34.0), look::ICON_WALL, "Set as wallpaper", false);
+                wide_button(c, f, ID_WALL, Rect::new(x, y, w, 34.0), look::ICON_WALL, t!("Сделать фоном рабочего стола", "Set as wallpaper", ja: "デスクトップの背景に設定", pt: "Definir como papel de parede", zh: "设为桌面背景"), false);
                 y += 34.0 + 8.0;
             }
-            wide_button(c, f, ID_SHOW, Rect::new(x, y, w, 34.0), look::ICON_FOLDER, "Show in folder", true);
+            wide_button(c, f, ID_SHOW, Rect::new(x, y, w, 34.0), look::ICON_FOLDER, t!("Показать в папке", "Show in folder", ja: "フォルダーで表示", pt: "Mostrar na pasta", zh: "在文件夹中显示"), true);
             y += 34.0;
         });
         self.info_max = (y + scroll + 18.0 - r.y - r.h).max(0.0);

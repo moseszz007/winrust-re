@@ -17,6 +17,7 @@ use windows_sys::Win32::{
     },
 };
 use winrust_common::mft::{self, Rec, ROOT};
+use winrust_common::t;
 
 use crate::delete::{self, How};
 use crate::model::{build, DiskData};
@@ -140,7 +141,22 @@ impl Backend for Real {
                 unsafe { GetVolumeInformationW(root.as_ptr(), name.as_mut_ptr(), 261, null_mut(), null_mut(), null_mut(), fs.as_mut_ptr(), 64) };
                 let label = from_wide(&name);
                 let removable = kind == DRIVE_REMOVABLE;
-                Some(DriveInfo { letter: c, label: if label.is_empty() { (if removable { "USB Drive" } else { "Local Disk" }).into() } else { label }, fs: from_wide(&fs), total, free, removable })
+                Some(DriveInfo {
+                    letter: c,
+                    label: if label.is_empty() {
+                        if removable {
+                            t!("USB-диск", "USB Drive", ja: "USB ドライブ", pt: "Disco USB", zh: "USB 驱动器").into()
+                        } else {
+                            t!("Локальный диск", "Local Disk", ja: "ローカル ディスク", pt: "Disco local", zh: "本地磁盘").into()
+                        }
+                    } else {
+                        label
+                    },
+                    fs: from_wide(&fs),
+                    total,
+                    free,
+                    removable,
+                })
             })
             .collect()
     }

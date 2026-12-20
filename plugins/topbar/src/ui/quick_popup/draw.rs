@@ -255,6 +255,12 @@ impl QuickPanel {
                                         c.icon(CHECK, (r.x + r.w - 6.0 - 7.0, r.cy()), 14.0, 2.8, accent, 0.0);
                                     }
                                 }
+                                Line::Mixer => {
+                                    c.fill(r, 8.0, Rgba::white(0.07 * hot));
+                                    c.icon(SPEAKER_1, (r.x + 8.0 + 7.0, r.cy()), 15.0, 2.0, DIM, 0.0);
+                                    c.text(t!("Микшер громкости", "Volume mixer", ja: "音量ミキサー", pt: "Mixer de volume", zh: "音量合成器"), Rect::new(r.x + 28.0, r.y, r.w - 44.0, r.h), Font::new(12.0, 400), DIM, Align::Start);
+                                    c.icon(CHEVRON_RIGHT, (r.x + r.w - 8.0 - 6.0, r.cy()), 12.0, 2.4, DIM, 0.0);
+                                }
                                 _ => {
                                     c.fill(r, 8.0, Rgba::white(0.07 * hot));
                                     c.text(t!("Параметры звука", "Sound settings", ja: "サウンド設定", pt: "Configurações de som", zh: "声音设置"), Rect::new(r.x + 8.0, r.y, r.w - 30.0, r.h), Font::new(12.0, 400), DIM, Align::Start);

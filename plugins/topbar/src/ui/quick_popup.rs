@@ -53,6 +53,7 @@ const DEV: i32 = 2000;
 const IN_AT: i32 = 500;
 const LISTED: i32 = 500; // how many of a kind are told apart
 const SOUND_MORE: i32 = 380;
+const MIXER: i32 = 381;
 const BACK: i32 = 40;
 const SWITCH: i32 = 41;
 const NETWORKS: i32 = 42;
@@ -285,6 +286,8 @@ pub trait Host {
     fn media(&mut self, cmd: u8);
     /// A Windows settings page; the panel closes.
     fn settings(&mut self, uri: &'static str, cx: &mut Cx);
+    /// Opens the per-application volume mixer in place of the quick settings.
+    fn mixer(&mut self, _cx: &mut Cx) {}
     /// The Wi-Fi page is opened: look around.
     fn wifi_open(&mut self);
     /// The refresh button of the Wi-Fi page: look around again.
@@ -398,6 +401,8 @@ enum Line {
     Title(bool),
     /// Device `n` of the outputs (true) or the inputs.
     Device(bool, usize),
+    /// "Volume mixer".
+    Mixer,
     /// "Sound settings".
     More,
 }
@@ -407,6 +412,7 @@ impl Line {
         match self {
             Self::Title(_) => -1,
             Self::Device(out, n) => DEV + if out { 0 } else { IN_AT } + n as i32,
+            Self::Mixer => MIXER,
             Self::More => SOUND_MORE,
         }
     }
@@ -437,6 +443,7 @@ impl Lines {
             }
         }
         y += 2.0;
+        push(Line::Mixer, 32.0, &mut y);
         push(Line::More, 32.0, &mut y);
         Self { lines, height: y - 2.0 + 6.0 + 1.0 }
     }
@@ -885,6 +892,7 @@ impl Content for QuickPanel {
             MORE => self.go(Page::Wifi),
             MUTE => self.host.mute(),
             DEVICE => self.toggle = true,
+            MIXER => self.host.mixer(cx),
             SOUND_MORE => self.host.settings("ms-settings:sound", cx),
             d if (DEV..DEV + 2 * IN_AT).contains(&d) => {
                 let (input, n) = if d >= DEV + IN_AT { (true, (d - DEV - IN_AT) as usize) } else { (false, (d - DEV) as usize) };
@@ -1044,7 +1052,7 @@ impl Content for QuickPanel {
             Page::Main => {
                 let devices = self.lines().lines.into_iter().map(|(l, ..)| l.id()).filter(|&id| id >= 0 && self.slide.open);
                 // the tiles in the order they stand in, so the arrows go where the eye goes
-                qs_order::visible(&self.order, &self.present).into_iter().map(|i| i as i32).chain([MORE, DEVICE]).chain(devices).chain([MUTE, VOL]).chain(self.bright.then_some(BRIGHT)).chain([MEDIA, MEDIA + 1, MEDIA + 2, GEAR]).collect()
+                qs_order::visible(&self.order, &self.present).into_iter().map(|i| i as i32).chain([MORE, DEVICE]).chain(devices).chain([MIXER, MUTE, VOL]).chain(self.bright.then_some(BRIGHT)).chain([MEDIA, MEDIA + 1, MEDIA + 2, GEAR]).collect()
             }
             Page::Wifi => {
                 let (card, _, rows) = self.layout();

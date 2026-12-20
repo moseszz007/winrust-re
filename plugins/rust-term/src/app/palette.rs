@@ -4,6 +4,7 @@
 //! what cannot be done.
 use std::sync::Arc;
 
+use winrust_common::{t, tf};
 use winrust_ui::frame::{Cx, Mods};
 use winrust_ui::widgets::field_model::{Ev, TextField};
 
@@ -113,33 +114,33 @@ impl Palette {
 #[must_use]
 pub fn entries(t: &Terminal) -> Vec<Entry> {
     let mut out = vec![
-        Entry::new("New tab", PLUS, Action::NewTab(None)),
-        Entry::new("Split pane right", SPLIT, Action::Split),
-        Entry::new("Find in output", GLASS, Action::Find),
-        Entry::new("Clear the screen", BIN, Action::ClearScreen),
-        Entry::new("Search history", CLOCK, Action::SearchHistory),
-        Entry::new("Bigger text", BIGGER, Action::Zoom(1)),
-        Entry::new("Smaller text", SMALLER, Action::Zoom(-1)),
-        Entry::new("Close pane", CLOSE, Action::ClosePane),
+        Entry::new(t!("Новая вкладка", "New tab", ja: "新しいタブ", pt: "Nova aba", zh: "新建标签页"), PLUS, Action::NewTab(None)),
+        Entry::new(t!("Разделить панель вправо", "Split pane right", ja: "ペインを右に分割", pt: "Dividir painel à direita", zh: "向右拆分窗格"), SPLIT, Action::Split),
+        Entry::new(t!("Найти в выводе", "Find in output", ja: "出力を検索", pt: "Localizar na saída", zh: "在输出中查找"), GLASS, Action::Find),
+        Entry::new(t!("Очистить экран", "Clear the screen", ja: "画面をクリア", pt: "Limpar a tela", zh: "清除屏幕"), BIN, Action::ClearScreen),
+        Entry::new(t!("Поиск по истории", "Search history", ja: "履歴を検索", pt: "Pesquisar histórico", zh: "搜索历史记录"), CLOCK, Action::SearchHistory),
+        Entry::new(t!("Увеличить текст", "Bigger text", ja: "文字を大きく", pt: "Aumentar texto", zh: "放大文字"), BIGGER, Action::Zoom(1)),
+        Entry::new(t!("Уменьшить текст", "Smaller text", ja: "文字を小さく", pt: "Diminuir texto", zh: "缩小文字"), SMALLER, Action::Zoom(-1)),
+        Entry::new(t!("Закрыть панель", "Close pane", ja: "ペインを閉じる", pt: "Fechar painel", zh: "关闭窗格"), CLOSE, Action::ClosePane),
     ];
-    out.extend(t.profiles.iter().enumerate().map(|(i, p)| Entry::new(format!("New tab: {}", p.name), SHELL, Action::NewTab(Some(i)))));
-    out.extend(t.profiles.iter().enumerate().filter(|(i, _)| *i != t.default).map(|(i, p)| Entry::new(format!("Make default: {}", p.name), STAR, Action::MakeDefault(i))));
-    out.push(Entry::new("Settings", GEAR, Action::Settings));
-    out.extend(Theme::ALL.into_iter().filter(|th| *th != t.settings.theme).map(|th| Entry::new(format!("Theme: {}", th.label()), if th == Theme::Light { SUN } else { MOON }, Action::Theme(th))));
-    out.push(Entry::new("Reset text size", LETTER, Action::Zoom(0)));
-    out.push(Entry::new("Copy", COPY, Action::Copy));
-    out.push(Entry::new("Paste", PASTE, Action::Paste));
+    out.extend(t.profiles.iter().enumerate().map(|(i, p)| Entry::new(tf!("Новая вкладка: {}", "New tab: {}", ja: "新しいタブ: {}", pt: "Nova aba: {}", zh: "新建标签页：{}", p.name), SHELL, Action::NewTab(Some(i)))));
+    out.extend(t.profiles.iter().enumerate().filter(|(i, _)| *i != t.default).map(|(i, p)| Entry::new(tf!("Сделать оболочкой по умолчанию: {}", "Make default: {}", ja: "既定に設定: {}", pt: "Tornar padrão: {}", zh: "设为默认：{}", p.name), STAR, Action::MakeDefault(i))));
+    out.push(Entry::new(t!("Настройки", "Settings", ja: "設定", pt: "Configurações", zh: "设置"), GEAR, Action::Settings));
+    out.extend(Theme::ALL.into_iter().filter(|th| *th != t.settings.theme).map(|th| Entry::new(tf!("Тема: {}", "Theme: {}", ja: "テーマ: {}", pt: "Tema: {}", zh: "主题：{}", th.label()), if th == Theme::Light { SUN } else { MOON }, Action::Theme(th))));
+    out.push(Entry::new(t!("Сбросить размер текста", "Reset text size", ja: "文字サイズをリセット", pt: "Redefinir tamanho do texto", zh: "重置文字大小"), LETTER, Action::Zoom(0)));
+    out.push(Entry::new(t!("Копировать", "Copy", ja: "コピー", pt: "Copiar", zh: "复制"), COPY, Action::Copy));
+    out.push(Entry::new(t!("Вставить", "Paste", ja: "貼り付け", pt: "Colar", zh: "粘贴"), PASTE, Action::Paste));
     if t.tabs.get(t.active).is_some_and(super::tab::Tab::split) {
-        out.push(Entry::new("Next pane", RIGHT, Action::Pane(1)));
-        out.push(Entry::new("Previous pane", LEFT, Action::Pane(-1)));
+        out.push(Entry::new(t!("Следующая панель", "Next pane", ja: "次のペイン", pt: "Próximo painel", zh: "下一个窗格"), RIGHT, Action::Pane(1)));
+        out.push(Entry::new(t!("Предыдущая панель", "Previous pane", ja: "前のペイン", pt: "Painel anterior", zh: "上一个窗格"), LEFT, Action::Pane(-1)));
     }
     if t.tabs.len() > 1 {
-        out.push(Entry::new("Next tab", RIGHT, Action::NextTab));
-        out.push(Entry::new("Previous tab", LEFT, Action::PrevTab));
+        out.push(Entry::new(t!("Следующая вкладка", "Next tab", ja: "次のタブ", pt: "Próxima aba", zh: "下一个标签页"), RIGHT, Action::NextTab));
+        out.push(Entry::new(t!("Предыдущая вкладка", "Previous tab", ja: "前のタブ", pt: "Aba anterior", zh: "上一个标签页"), LEFT, Action::PrevTab));
     }
-    out.push(Entry::new("Close tab", CLOSE, Action::CloseTab));
+    out.push(Entry::new(t!("Закрыть вкладку", "Close tab", ja: "タブを閉じる", pt: "Fechar aba", zh: "关闭标签页"), CLOSE, Action::CloseTab));
     if t.tab().is_some_and(|p| p.exit.is_some()) {
-        out.push(Entry::new("Start the shell again", AGAIN, Action::Restart));
+        out.push(Entry::new(t!("Запустить оболочку снова", "Start the shell again", ja: "シェルを再起動", pt: "Iniciar o shell novamente", zh: "重新启动 shell"), AGAIN, Action::Restart));
     }
     out
 }
@@ -227,7 +228,7 @@ impl Terminal {
         let Some(p) = self.profiles.get(i).cloned() else { return };
         self.default = i;
         self.change(|s| s.shell = Some(p.short.clone()), cx);
-        cx.toast(format!("{} opens in new tabs", p.name), None);
+        cx.toast(tf!("{} открывается в новых вкладках", "{} opens in new tabs", ja: "{} が新しいタブで開きます", pt: "{} abre em novas abas", zh: "{} 将在新标签页中打开", p.name), None);
         cx.invalidate();
     }
 }

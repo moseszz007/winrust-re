@@ -11,6 +11,7 @@ use windows::{
         UI::Shell::{FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName, FOFX_RECYCLEONDELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT},
     },
 };
+use winrust_common::t;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum How {
@@ -73,13 +74,13 @@ pub fn refusal(p: &Path) -> Option<Refusal> {
 /// still there afterwards. `owner` is the window the shell's own questions (the bin is too small: delete for good?) are modal to, 0 for none.
 pub fn delete(paths: &[PathBuf], how: How, confirmed: bool, owner: isize) -> Result<(), String> {
     if !confirmed {
-        return Err("Deletion requires confirmation".into());
+        return Err(t!("Удаление требует подтверждения", "Deletion requires confirmation", ja: "削除には確認が必要です", pt: "A exclusão requer confirmação", zh: "删除需要确认").into());
     }
     if paths.is_empty() || !paths.iter().all(|p| allowed(p)) {
-        return Err("Not a path that can be deleted".into());
+        return Err(t!("Это не путь, который можно удалить", "Not a path that can be deleted", ja: "削除できるパスではありません", pt: "Não é um caminho que possa ser excluído", zh: "不是可删除的路径").into());
     }
     if paths.iter().any(|p| protected(p)) {
-        return Err("Windows needs it".into());
+        return Err(t!("Windows нужен для этого", "Windows needs it", ja: "Windows が必要としています", pt: "O Windows precisa disso", zh: "Windows 需要它").into());
     }
     let paths = paths.to_vec();
     // COM wants its own apartment: a thread that is only that
@@ -110,15 +111,15 @@ pub fn delete(paths: &[PathBuf], how: How, confirmed: bool, owner: isize) -> Res
         }
         fo.PerformOperations().map_err(|e| e.to_string())?;
         if fo.GetAnyOperationsAborted().map_err(|e| e.to_string())?.as_bool() {
-            return Err("Deletion was aborted".into());
+            return Err(t!("Удаление было прервано", "Deletion was aborted", ja: "削除が中止されました", pt: "A exclusão foi abortada", zh: "删除已中止").into());
         }
         if paths.iter().any(|p| p.symlink_metadata().is_ok()) {
-            return Err("Some items could not be deleted".into());
+            return Err(t!("Некоторые элементы не удалось удалить", "Some items could not be deleted", ja: "一部の項目を削除できませんでした", pt: "Alguns itens não puderam ser excluídos", zh: "部分项目无法删除").into());
         }
         Ok(())
     })
     .join()
-    .map_err(|_| "Deletion thread failed".to_string())?
+    .map_err(|_| t!("Поток удаления завершился с ошибкой", "Deletion thread failed", ja: "削除スレッドが失敗しました", pt: "A thread de exclusão falhou", zh: "删除线程失败").to_string())?
 }
 
 #[cfg(test)]
@@ -181,7 +182,7 @@ mod tests {
         for bad in ["C:\\Windows", "C:\\windows\\System32", "C:\\Windows\\WinSxS", "C:\\Program Files", "C:\\Program Files (x86)", "C:\\ProgramData", "C:\\Users", "C:\\Users\\Alex", "C:\\$MFT", "C:\\System Volume Information", "C:\\Recovery"] {
             assert!(refusal(Path::new(bad)).is_some(), "{bad}");
             // refused before the shell hears of it: these paths are never touched
-            assert_eq!(delete(&[PathBuf::from(bad)], How::Permanently, true, 0), Err("Windows needs it".into()), "{bad}");
+            assert_eq!(delete(&[PathBuf::from(bad)], How::Permanently, true, 0), Err(t!("Windows нужен для этого", "Windows needs it", ja: "Windows が必要としています", pt: "O Windows precisa disso", zh: "Windows 需要它").into()), "{bad}");
         }
         for ok in ["C:\\Windows\\SoftwareDistribution\\Download", "C:\\Users\\Alex\\Downloads", "C:\\Program Files\\Some Game", "C:\\Games", "D:\\Videos\\a.mkv"] {
             assert!(refusal(Path::new(ok)).is_none(), "{ok}");

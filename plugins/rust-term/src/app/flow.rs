@@ -7,6 +7,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::Arc;
 
+use winrust_common::tf;
 use winrust_ui::widgets::scroll_model::Scroll;
 
 use super::backend::Backend;
@@ -118,7 +119,7 @@ impl Row {
     #[must_use]
     pub fn tail(&self) -> String {
         match self.dur_ms {
-            Some(ms) if ms >= 1000 && self.state != State::Running => format!("{:.1} s \u{b7} {}", ms as f64 / 1000.0, self.at),
+            Some(ms) if ms >= 1000 && self.state != State::Running => tf!("{:.1} с \u{b7} {}", "{:.1} s \u{b7} {}", ja: "{:.1} 秒 \u{b7} {}", pt: "{:.1} s \u{b7} {}", zh: "{:.1} 秒 \u{b7} {}", ms as f64 / 1000.0, self.at),
             _ => self.at.clone(),
         }
     }
@@ -574,7 +575,7 @@ mod tests {
         g.feed(&format!("{}slow\r\n\x1b]133;C{BEL}", prompt(r"C:\a")));
         g.be.tick(4_210);
         g.feed(&format!("x\r\n\x1b]133;D;0{BEL}"));
-        assert_eq!(g.rows()[0].tail(), "4.2 s \u{b7} 17:21");
+        assert_eq!(g.rows()[0].tail(), tf!("{:.1} с \u{b7} 17:21", "{:.1} s \u{b7} 17:21", ja: "{:.1} 秒 \u{b7} 17:21", pt: "{:.1} s \u{b7} 17:21", zh: "{:.1} 秒 \u{b7} 17:21", 4.2));
         g.run(r"C:\a", "fast", "", 0);
         assert_eq!(g.rows()[1].tail(), "17:21", "under a second the duration is not written");
     }

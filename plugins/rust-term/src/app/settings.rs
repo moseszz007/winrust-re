@@ -1,7 +1,7 @@
 //! The terminal's settings, in the sections of the design's preview panel (Theme, Session, Typing, Overlays, Text size, Window), kept in a
 //! plain text file of `key=value` lines (`%APPDATA%\WinRust\rs-term.txt`, through the backend) and applied the moment they change. The
 //! keys that already changed some of them (the text size, the default shell) change the setting itself.
-use winrust_common::style;
+use winrust_common::{style, t};
 use winrust_ui::frame::Cx;
 
 use super::model::{DEFAULT_PX, MAX_PX, MIN_PX, Terminal};
@@ -33,9 +33,9 @@ impl Theme {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Theme::System => "System",
-            Theme::Dark => "Dark",
-            Theme::Light => "Light",
+            Theme::System => t!("Системная", "System", ja: "システム", pt: "Sistema", zh: "系统"),
+            Theme::Dark => t!("Тёмная", "Dark", ja: "ダーク", pt: "Escuro", zh: "深色"),
+            Theme::Light => t!("Светлая", "Light", ja: "ライト", pt: "Claro", zh: "浅色"),
         }
     }
 }
@@ -86,15 +86,15 @@ impl Flag {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Flag::Ghost => "Suggestions from history",
-            Flag::DidYouMean => "Did you mean",
-            Flag::Blink => "Blinking caret",
-            Flag::Hints => "Hints in the input line",
-            Flag::Dim => "Dim behind the palette",
-            Flag::FindCase => "Match case in Find",
-            Flag::Here => "New tabs open here",
-            Flag::ExitCloses => "Exit closes the pane",
-            Flag::ConfirmClose => "Ask before closing running commands",
+            Flag::Ghost => t!("Подсказки из истории", "Suggestions from history", ja: "履歴からの候補", pt: "Sugestões do histórico", zh: "历史记录建议"),
+            Flag::DidYouMean => t!("Возможно, вы имели в виду", "Did you mean", ja: "もしかして", pt: "Você quis dizer", zh: "您的意思是"),
+            Flag::Blink => t!("Мигающий курсор", "Blinking caret", ja: "点滅するカーソル", pt: "Cursor piscante", zh: "光标闪烁"),
+            Flag::Hints => t!("Подсказки в строке ввода", "Hints in the input line", ja: "入力行のヒント", pt: "Dicas na linha de entrada", zh: "输入行提示"),
+            Flag::Dim => t!("Затемнять фон под палитрой", "Dim behind the palette", ja: "パレットの背後を暗くする", pt: "Escurecer atrás da paleta", zh: "调暗命令面板背景"),
+            Flag::FindCase => t!("Учитывать регистр при поиске", "Match case in Find", ja: "検索で大文字と小文字を区別", pt: "Diferenciar maiúsculas ao localizar", zh: "查找时区分大小写"),
+            Flag::Here => t!("Новые вкладки открываются здесь", "New tabs open here", ja: "新しいタブを現在の場所で開く", pt: "Novas abas abrem aqui", zh: "新标签页在此处打开"),
+            Flag::ExitCloses => t!("Выход закрывает панель", "Exit closes the pane", ja: "終了時にペインを閉じる", pt: "Sair fecha o painel", zh: "退出时关闭窗格"),
+            Flag::ConfirmClose => t!("Спрашивать перед закрытием выполняющихся команд", "Ask before closing running commands", ja: "実行中のコマンドを閉じる前に確認する", pt: "Perguntar antes de fechar comandos em execução", zh: "关闭正在运行的命令前询问"),
         }
     }
 }

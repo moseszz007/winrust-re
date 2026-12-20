@@ -2,6 +2,7 @@
 //! Rust. It depends on the folder, the size of the map and the data, so it is made once for them and kept; a frame only draws it.
 use crate::look::{human, pct};
 use crate::model::{squarify, Category, DiskData, AGG};
+use winrust_common::tf;
 use winrust_ui::gfx::Rect;
 
 /// The room round the tiles, and the gap between them (`PAD`, `GAP`).
@@ -116,8 +117,7 @@ impl Layout {
                     size_line.push_str(&pct(bytes, size));
                 }
                 if !via.is_empty() && w > 200.0 {
-                    size_line.push_str(" · mostly in ");
-                    size_line.push_str(&via);
+                    size_line.push_str(&tf!(" · в основном в {}", " · mostly in {}", ja: " · 主に {}", pt: " · principalmente em {}", zh: " · 主要位于 {}", via));
                 }
             }
             tiles.push(Tile {
@@ -125,7 +125,7 @@ impl Layout {
                 slot,
                 r,
                 radius: (w.min(h) / 5.0).clamp(4.0, 12.0),
-                name: if agg { format!("{rest} smaller items") } else { d.name(id).to_string() },
+                name: if agg { tf!("{} мелких элементов", "{} smaller items", ja: "{} 個の小項目", pt: "{} itens menores", zh: "{} 个较小的项目", rest) } else { d.name(id).to_string() },
                 size_line,
                 dir,
                 cat: if agg { Category::Other } else { d.category(id) },
@@ -210,15 +210,16 @@ mod tests {
         let l = Layout::build(&d, 1, ROOT, (820.0, 592.0), MAX_TILES);
         assert_eq!(l.tiles.len(), MAX_TILES + 1);
         let agg = l.tiles.last().unwrap();
-        assert_eq!((agg.id, agg.name.as_str()), (AGG, "41 smaller items"));
+        assert_eq!(agg.id, AGG);
+        assert_eq!(agg.name, tf!("{} мелких элементов", "{} smaller items", ja: "{} 個の小項目", pt: "{} itens menores", zh: "{} 个较小的项目", 41));
         let area: f32 = l.tiles.iter().map(|t| t.slot.w * t.slot.h).sum();
         assert!((area - (820.0 - 16.0) * (592.0 - 16.0)).abs() < 5.0, "{area}");
         assert_eq!(l.items.len(), 101, "the list has them all, up to 300");
         // the biggest tile is the folder, its colour is the strongest, and it shows what is in it
         let games = &l.tiles[0];
         assert_eq!((games.id, games.frac, games.dir, games.cat), (10, 1.0, true, Category::Games));
-        assert!(games.label && games.size_line.starts_with("91.3 GB · 100%"), "{}", games.size_line);
-        assert!(games.size_line.ends_with("mostly in Call of Duty"), "{}", games.size_line);
+        assert!(games.label && games.size_line.starts_with("91,3 ГБ · 100%"), "{}", games.size_line);
+        assert!(games.size_line.ends_with(&tf!("в основном в {}", "mostly in {}", ja: "主に {}", pt: "principalmente em {}", zh: "主要位于 {}", "Call of Duty")), "{}", games.size_line);
         assert_eq!(games.subs.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), vec!["pak0.pak", "pak1.pak"]);
         assert!(games.subs[0].k == 1.0 && games.subs[1].k < 0.5);
         // a small tile has no label, a tile of a file no sub-tiles
