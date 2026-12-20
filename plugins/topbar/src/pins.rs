@@ -302,13 +302,31 @@ pub(crate) unsafe fn load_pins() {
 /// The pins of the shortcuts `files`, in their order. While rust-explorer replaces Explorer (`replacement`), Explorer's File Explorer
 /// pin and rust-explorer's own are one pin, the first of them: it stands for the file manager (its target is rust-explorer, so its
 /// windows find it) and the other shortcuts stay as they are, for Windows. `manager_seen`: the user took that button off (none shows).
+/// A taskbar pin of a Store app, a packaged app or an installed web app (PWA): Windows writes `explorer.exe` as its target and
+/// `shell:AppsFolder\<id>` as its arguments. Returns the app id — the AppUserModelID its windows carry. Without this the pin
+/// would be taken for an Explorer shortcut: the folder icon and the wrong name.
+pub(crate) fn appsfolder_pin_id(target: &str, args: &str) -> Option<String> {
+    let t = args.trim().trim_matches('"');
+    let explorer = target.is_empty() || target.replace('/', "\\").to_lowercase().ends_with(r"\explorer.exe");
+    if !explorer {
+        return None;
+    }
+    let low = t.to_lowercase();
+    let tag = "shell:appsfolder\\";
+    let at = low.find(tag)?;
+    let id = t[at + tag.len()..].split_whitespace().next().unwrap_or("").trim_matches('"');
+    (!id.is_empty()).then(|| id.to_string())
+}
+
 pub(crate) unsafe fn load_pin_files(files: Vec<PathBuf>, replacement: Option<&std::path::Path>, mut manager_seen: bool) -> Vec<Pin> {
     let mut pins = Vec::new();
     for f in files {
         let lnk = wide(&f.to_string_lossy());
         let target = lnk_target(&lnk);
         let args = lnk_args(&lnk);
-        let aumid = lnk_aumid(&lnk).to_lowercase();
+        // a Store / web app pin: its own AppUserModelID and the AppsFolder icon (not explorer.exe's folder)
+        let store = appsfolder_pin_id(&target, &args);
+        let aumid = store.as_ref().map_or_else(|| lnk_aumid(&lnk).to_lowercase(), |id| id.to_lowercase());
         if let Some(rx) = replacement.filter(|rx| file_manager::is_alias(Some(&lnk), &target, &args, &aumid, rx)) {
             if !manager_seen {
                 let target = rx.to_string_lossy().to_lowercase();
@@ -318,7 +336,11 @@ pub(crate) unsafe fn load_pin_files(files: Vec<PathBuf>, replacement: Option<&st
             }
         } else {
             let target = fix_msix_pin(&lnk, &target).unwrap_or(target);
-            let icon = lnk_icon(&lnk, &target, bar_icon_px());
+            let icon = match &store {
+                Some(id) => item_icon(&format!(r"shell:AppsFolder\{id}"), bar_icon_px()),
+                None => null_mut(),
+            };
+            let icon = if icon.is_null() { lnk_icon(&lnk, &target, bar_icon_px()) } else { icon };
             pins.push(Pin { lnk, target, args, aumid, icon, file_manager: false });
         }
     }
@@ -754,6 +776,23 @@ pub(crate) unsafe fn on_drop(hwnd: HWND, hd: HDROP) {
         refresh_buttons();
     }
     bars::invalidate_all();
+}
+
+#[cfg(test)]
+mod appsfolder_pin_tests {
+    use super::*;
+
+    #[test]
+    fn a_store_or_web_app_pin_is_known_by_its_apps_folder_id() {
+        let exe = r"c:\windows\explorer.exe";
+        assert_eq!(appsfolder_pin_id(exe, r"shell:AppsFolder\web.max.ru-B67E795E_j73y7kxtkvwvj!App").as_deref(), Some("web.max.ru-B67E795E_j73y7kxtkvwvj!App"));
+        assert_eq!(appsfolder_pin_id(exe, r#""shell:AppsFolder\Microsoft.Todos_8wekyb3d8bbwe!App""#).as_deref(), Some("Microsoft.Todos_8wekyb3d8bbwe!App"));
+        assert_eq!(appsfolder_pin_id("", r"shell:appsfolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), Some("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into()));
+        // Explorer itself and a pin that opens a folder stay what they are
+        assert_eq!(appsfolder_pin_id(exe, ""), None);
+        assert_eq!(appsfolder_pin_id(exe, r"C:\Users\me"), None);
+        assert_eq!(appsfolder_pin_id(r"c:\apps\foo.exe", r"shell:AppsFolder\x!App"), None);
+    }
 }
 
 #[cfg(test)]

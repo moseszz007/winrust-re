@@ -396,7 +396,9 @@ fn resolve_app(w: &Window, known: &Known, ident: &dyn Fn(&str) -> Ident) -> Reso
             return if l.target.is_empty() { Resolved { launch: Launch::Aumid(id.clone()), exe: own.exe.clone(), ..r } } else { r };
         }
         if let Some(s) = known.store.iter().find(|s| s.id.eq_ignore_ascii_case(id)) {
-            return res(s.name.clone(), Launch::Aumid(s.id.clone()), &own.exe, "", format!(r"shell:AppsFolder\{}", s.id), Via::Aumid);
+            // named_icon: the icon is the AppsFolder entry's (the app's own), never the host browser's or exe's the window runs in —
+            // installed PWAs and packaged Store apps share msedge.exe/chrome.exe or ApplicationFrameHost with other apps
+            return Resolved { named_icon: true, ..res(s.name.clone(), Launch::Aumid(s.id.clone()), &own.exe, "", format!(r"shell:AppsFolder\{}", s.id), Via::Aumid) };
         }
     }
 
@@ -957,6 +959,18 @@ mod tests {
         let r = resolve(&w, &k, &product);
         assert_eq!((r.name.as_str(), r.via, r.launch.clone()), ("Calculator", Via::Aumid, Launch::Aumid("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into())));
         assert_eq!(r.icon_from, r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
+        assert!(r.named_icon, "the Store entry's own icon wins over the exe the window runs in");
+        // an installed PWA (an MSIX package hosted by msedge.exe): the app's AppsFolder entry, not the browser's icon
+        let k2 = Known {
+            links: vec![link("Microsoft Edge", r"c:\program files (x86)\microsoft\edge\application\msedge.exe", "")],
+            store: vec![Store { id: "web.max.ru-B67E795E_j73y7kxtkvwvj!App".into(), name: "MAX".into() }],
+            ..Known::default()
+        };
+        let mut w = win(vec![p(r"c:\program files (x86)\microsoft\edge\application\msedge.exe", None)]);
+        w.aumid = "web.max.ru-b67e795e_j73y7kxtkvwvj!app".into();
+        let r = resolve(&w, &k2, &product);
+        assert_eq!((r.name.as_str(), r.via, r.named_icon, r.launch.clone()), ("MAX", Via::Aumid, true, Launch::Aumid("web.max.ru-B67E795E_j73y7kxtkvwvj!App".into())));
+        assert_eq!(r.icon_from, r"shell:AppsFolder\web.max.ru-B67E795E_j73y7kxtkvwvj!App");
         // a packaged process: the package's id
         let mut w = win(vec![p(r"c:\program files\windowsapps\claude_1_x64__abc\app\claude.exe", None)]);
         w.pkg_aumid = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into();
