@@ -1,6 +1,6 @@
 [package]
 name = "plugin-launcher"
-version = "0.9.65"
+version = "0.9.66"
 edition = "2024"
 rust-version.workspace = true
 license = "MIT OR Apache-2.0"
