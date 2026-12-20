@@ -30,6 +30,13 @@ if (-not $Message) {
 }
 # No Co-Authored-By / assistant attribution: the repo owner asked for that.
 git commit -q -m $Message
-git push -q origin main
+$tok = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
+if ($tok) {
+    # CI / scripted push without an interactive credential prompt: the token is used for this one command only
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$tok"))
+    git -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" push -q origin main
+} else {
+    git push -q origin main
+}
 if ($LASTEXITCODE) { Fail 'git push failed' }
 Write-Host "publish: pushed - $Message"

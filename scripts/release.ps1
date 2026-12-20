@@ -32,7 +32,14 @@ $assets = @(Get-ChildItem $dir | ForEach-Object FullName)
 $repo = 'moseszz007/winrust-re'
 & "$PSScriptRoot\publish.ps1" -Message "Release $Version"
 git tag $Version
-git push origin $Version
+$tok = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
+if ($tok) {
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$tok"))
+    git -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $b64" push -q origin $Version
+} else {
+    git push -q origin $Version
+}
+if ($LASTEXITCODE) { throw "git push of the tag $Version failed" }
 $notesFile = $null
 if ($Notes) {
     # through a file: Windows PowerShell mangles double quotes inside a multi-line argument to a native exe
