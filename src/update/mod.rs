@@ -50,7 +50,12 @@ pub(crate) fn targets(name: &str) -> Vec<PathBuf> {
 /// shortcut: no proxy from the user's settings (the task runs as SYSTEM); switch to WinHTTP if someone needs one.
 fn fetch(url: &str, dst: &Path) -> Result<(), String> {
     let curl = PathBuf::from(env::var("SystemRoot").unwrap_or(r"C:\Windows".into())).join(r"System32\curl.exe");
-    run(&curl.to_string_lossy(), &["-fsSL", "--retry", "2", "--max-time", "600", "-o", &dst.to_string_lossy(), url])
+    // a stalled transfer (seen under the SYSTEM task: connected, 0 bytes for minutes) must not hang the daily update:
+    // the speed guard aborts it and --retry-all-errors retries the download
+    run(
+        &curl.to_string_lossy(),
+        &["-fsSL", "--retry", "4", "--retry-delay", "2", "--retry-all-errors", "--connect-timeout", "20", "--speed-time", "20", "--speed-limit", "1024", "--max-time", "600", "-o", &dst.to_string_lossy(), url],
+    )
 }
 
 /// Leftovers of earlier swaps whose program has exited since.
