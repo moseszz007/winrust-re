@@ -141,10 +141,18 @@ pub(crate) fn autoupdate() -> Result<String, String> {
     for name in ["reshell", "topbar"] {
         let moved = fs::read_dir(bar_dir()).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&format!("{name}.exe.old")));
         if moved && run("taskkill", &["/f", "/im", &format!("{name}.exe")]).is_ok() {
-            let _ = crate::task::run(name);
-            log(&format!("autoupdate: {name} was restarted on its new exe"));
+            // the scheduler can still count the killed instance as running for a moment (IgnoreNew refuses a new run then)
+            let mut started = false;
+            for _ in 0..10 {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                if crate::task::run(name).is_ok() {
+                    started = true;
+                    break;
+                }
+            }
+            log(&format!("autoupdate: {name} was restarted on its new exe{}", if started { "" } else { " (the task refused to start)" }));
             if name == "reshell" {
-                std::thread::sleep(std::time::Duration::from_millis(2000));
+                std::thread::sleep(std::time::Duration::from_millis(1500));
             }
         }
     }
