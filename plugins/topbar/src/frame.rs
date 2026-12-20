@@ -181,6 +181,9 @@ unsafe fn build_view(bar: &bars::BarCx) -> barui::View {
         tray2,
         chevron: full && !over_idx().is_empty(),
         blink,
+        // the weather chip and the wireless devices' charge are the main bar's own, like the load capsule
+        weather: if full { crate::weather::value().map(|(temp, code)| barui::WeatherView { temp, code, night: crate::weather::night() }) } else { None },
+        wireless: if full { crate::wireless::devices().into_iter().take(3).collect() } else { Vec::new() },
     }
 }
 

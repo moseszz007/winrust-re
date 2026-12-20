@@ -272,6 +272,7 @@ pub(crate) fn refresh_windows() {
 /// Everything polled once a second: battery, volume, wifi, explorer, dead tray icons.
 pub(crate) fn refresh_status() {
     apps::prune_icons();
+    crate::wireless::ensure_running(); // BatteryHub starts with Windows, but not reliably under a replaced shell
     unsafe { badges::refresh() };
     let n = TICK.get();
     TICK.set(n + 1);

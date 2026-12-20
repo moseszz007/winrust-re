@@ -32,7 +32,7 @@ const GAMEPAD: &str = "M7 8.5h10a4 4 0 0 1 3.9 4.9l-.8 3.4a2 2 0 0 1-3.6.8L15 15
 const BLUETOOTH: &str = "M7 7l10 10-5 4V3l5 4L7 17";
 
 /// The stroke glyph of a device: a gamepad goes by its name, the rest by their kind.
-fn glyph(d: &Dev) -> &'static str {
+pub(crate) fn glyph(d: &Dev) -> &'static str {
     if d.gamepad() {
         return GAMEPAD;
     }

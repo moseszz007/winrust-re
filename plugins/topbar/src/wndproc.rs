@@ -49,6 +49,8 @@ unsafe fn click(h: i32, left: bool, mid: bool) {
         VOL_I => quick_toggle(h), // a right click on the volume opens the same quick settings
         BAT_I if left => quick_toggle(h),
         BAT_I => wireless_toggle(), // right click: wireless devices' battery levels
+        WEATHER_I => weather_toggle_at(WEATHER_I), // the weather chip before the clock
+        WIRELESS_I => wireless_toggle_at(WIRELESS_I), // the wireless devices' charge chips before the clock
         REC_I if left => snip::stop_rec(),
         ALARM_I if left => alarms_live::toggle_panel(),
         CLOCK if left => cal_toggle(),

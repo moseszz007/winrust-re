@@ -331,6 +331,8 @@ pub(crate) unsafe fn render(args: &[String]) {
         rec: if second && !same { None } else { rec_time },
         alarm: if second && !same { None } else { alarm_pill },
         desk_on,
+        weather: None,
+        wireless: Vec::new(),
     };
     let still = barui::Live { now: 0, hot: NONE, press: NONE, ..Default::default() };
     let shown = barui::Live {
@@ -632,6 +634,8 @@ pub(crate) unsafe fn render_panel(args: &[String]) {
         rec: None,
         alarm: (what == "alarms").then(|| barui::AlarmPill { state: barui::PillState::Next, timer: false, text: "07:30".into() }),
         desk_on: false,
+        weather: None,
+        wireless: Vec::new(),
     };
     let lit = barui::Live {
         now: 100_000,

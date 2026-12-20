@@ -325,6 +325,8 @@ unsafe fn tip_text(h: i32) -> String {
             Link::Offline => t!("Нет подключения к сети", "Not connected", ja: "未接続", pt: "Não conectado", zh: "未连接").into(),
         },
         VOL_I => vol_tip(),
+        WEATHER_I => weather::bar_tooltip(),
+        WIRELESS_I => wireless::tooltip(),
         BAT_I => match BAT.get() {
             (p, ac) if p >= 0 => battery_tip(p, ac),
             _ => String::new(),

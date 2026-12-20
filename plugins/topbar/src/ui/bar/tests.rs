@@ -27,6 +27,8 @@ fn view(apps: usize) -> View {
         rec: None,
         alarm: None,
         desk_on: false,
+        weather: None,
+        wireless: Vec::new(),
         mon: Vec::new(),
         mon_graph: false,
         tray2: false,
@@ -54,6 +56,39 @@ fn classic_bar_matches_the_mockup_numbers() {
     assert_eq!(lay.hit(cx(3) + 23.0, 27.0), NONE); // the 4 px gap between two buttons
     let clock = lay.rect_of(CLOCK).unwrap();
     assert!((clock.x + clock.w - 1416.0).abs() < 0.5, "the clock ends 14 px earlier than it did: the show-desktop button's room");
+}
+
+#[test]
+fn the_weather_and_wireless_chips_stand_before_the_clock() {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+    // SAFETY: COM for WIC on the test thread.
+    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().ok() };
+    let mut g = Gfx::new(1.0).expect("direct2d");
+    let sh = shape(Style::Classic, Side::Bottom, 1);
+    let mut v = view(8);
+    let plain = layout(&mut g, &v, &sh, sh.thick, Some(1440.0), 0.0);
+    v.weather = Some(WeatherView { temp: -4, code: 71, night: false });
+    v.wireless = vec![
+        crate::wireless::Dev { name: "Mouse".into(), kind: crate::wireless::Kind::Mouse, pct: 78, charging: false },
+        crate::wireless::Dev { name: "Keys".into(), kind: crate::wireless::Kind::Keyboard, pct: 62, charging: false },
+    ];
+    let lay = layout(&mut g, &v, &sh, sh.thick, Some(1440.0), 0.0);
+    let (w, d, clock) = (lay.rect_of(WEATHER_I).unwrap(), lay.rect_of(WIRELESS_I).unwrap(), lay.rect_of(CLOCK).unwrap());
+    let base = plain.rect_of(CLOCK).unwrap();
+    assert!(w.w > 40.0 && d.w > 80.0, "the chips have room for their text: {w:?} {d:?}");
+    assert!(w.x < d.x && d.x < clock.x, "weather, then the devices, then the clock");
+    assert!((clock.x + clock.w - (base.x + base.w)).abs() < 0.5, "the clock stays at the bar's end");
+    assert_eq!(lay.hit(w.cx(), w.cy()), WEATHER_I);
+    assert_eq!(lay.hit(d.cx(), d.cy()), WIRELESS_I);
+    // and the bar paints them without panicking, in every style and on a vertical bar
+    let mut b = bar();
+    for (style, side) in [(Style::Classic, Side::Bottom), (Style::Dock, Side::Left)] {
+        v.style = style;
+        v.side = side;
+        b.frame(&v, &live(0));
+        let p = b.frame(&v, &live(1000));
+        assert!(p.bar.2 > 0 && p.bar.3 > 0, "a frame with the chips drew");
+    }
 }
 
 #[test]

@@ -464,6 +464,21 @@ fn headset_name(id: &str) -> Option<String> {
     name
 }
 
+/// One line for the bar chips and their tooltip: "Name 78% · Name 62% · charging" (the charging marker localized).
+pub fn tooltip() -> String {
+    devices()
+        .iter()
+        .map(|d| {
+            if d.charging {
+                tf!("{} {}% · зарядка", "{} {}% · charging", ja: "{} {}% · 充電中", pt: "{} {}% · carregando", zh: "{} {}% · 充电中", d.name, d.pct)
+            } else {
+                format!("{} {}%", d.name, d.pct)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 /// Seconds since BatteryHub last wrote the history (0 when the file is missing or unreadable).
 pub fn age_secs() -> u64 {
     let Some(path) = history() else { return 0 };

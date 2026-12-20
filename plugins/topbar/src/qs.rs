@@ -524,10 +524,16 @@ impl qp::Host for Live {
         cx.close();
     }
 
-    fn mixer(&mut self, _cx: &mut ui::panel::Cx) {
-        // the mixer takes the quick settings' place at the same edge of the screen, under the same bar button
-        if let Some(a) = ui::panel::anchor() {
-            ui::panel::open(Box::new(ui::mixer_panel::MixerPanel::new(a.side)), a);
+    fn mixer(&mut self, cx: &mut ui::panel::Cx) {
+        // the mixer takes the quick settings' place at the same edge of the screen, under the same bar button. The panel host
+        // is borrowed while a click is delivered, so the switch happens after the click returns (`cx.then`): calling
+        // panel::open here directly silently did nothing.
+        // SAFETY: on the bar's UI thread; `anchor_main` reads the main bar's layout (a panel click has no `bars::cur`), and
+        // the switch itself runs after the click returns because the panel host is borrowed while the click is delivered.
+        if let Some(a) = unsafe { anchor_main(VOL_I) } {
+            cx.close_then(move || {
+                ui::panel::open(Box::new(ui::mixer_panel::MixerPanel::new(a.side)), a);
+            });
         }
     }
 
@@ -688,20 +694,31 @@ pub(crate) unsafe fn wifi_toggle() {
     }
 }
 
-/// A click on "Weather" in the clock's menu: the weather panel opens over the clock button, or closes.
-pub(crate) unsafe fn weather_toggle() {
+/// The weather panel over bar button `key` (the weather chip, or the clock's menu), or closes.
+pub(crate) unsafe fn weather_toggle_at(key: i32) {
     ui::panel::toggle(ui::panel::Id::Weather, || {
-        let a = anchor(CLOCK)?;
+        // the main bar: the clock's menu picks from the panel window, where `bars::cur` is not set
+        let a = anchor_main(key)?;
         Some((Box::new(ui::weather_panel::WeatherPanel::new(a.side)), a))
     });
 }
 
-/// A right click on the battery: the wireless devices' charge panel over the battery button, or closes.
-pub(crate) unsafe fn wireless_toggle() {
+/// A click on "Weather" in the clock's menu.
+pub(crate) unsafe fn weather_toggle() {
+    weather_toggle_at(CLOCK);
+}
+
+/// The wireless devices' charge panel over bar button `key`, or closes.
+pub(crate) unsafe fn wireless_toggle_at(key: i32) {
     ui::panel::toggle(ui::panel::Id::Wireless, || {
-        let a = anchor(BAT_I)?;
+        let a = anchor_main(key)?;
         Some((Box::new(ui::wireless_panel::WirelessPanel::new(a.side)), a))
     });
+}
+
+/// A right click on the battery: the wireless devices' charge panel over the battery button.
+pub(crate) unsafe fn wireless_toggle() {
+    wireless_toggle_at(BAT_I);
 }
 
 /// The calendar with the notification centre, if it is not open (a click on a pop-up opens it).

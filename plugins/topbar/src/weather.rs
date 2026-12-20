@@ -340,6 +340,20 @@ pub fn tooltip() -> String {
     }
 }
 
+/// The bar chip's tooltip: the place, the sky in words, the temperature and that a click opens the forecast.
+pub fn bar_tooltip() -> String {
+    let place = place_name();
+    let base = tooltip();
+    let hint = if place.is_empty() { base } else { format!("{place} · {base}") };
+    tf!(
+        "{hint} · нажмите, чтобы открыть прогноз",
+        "{hint} · click to open the forecast",
+        ja: "{hint} · クリックで予報を開く",
+        pt: "{hint} · clique para abrir a previsão",
+        zh: "{hint} · 单击打开天气预报"
+    )
+}
+
 pub fn condition(code: i32) -> &'static str {
     match code {
         0 | 1 => t!("Ясно", "Clear", ja: "晴れ", pt: "Céu limpo", zh: "晴"),

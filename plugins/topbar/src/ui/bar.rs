@@ -45,6 +45,10 @@ pub mod keys {
     pub const MON_RAM: i32 = -21;
     /// The network's segment after them: the download and upload speed.
     pub const MON_NET: i32 = -22;
+    /// The weather chip before the clock (temperature and sky).
+    pub const WEATHER_I: i32 = -23;
+    /// The wireless devices' charge chips before the clock.
+    pub const WIRELESS_I: i32 = -24;
     /// A lighter bar's own arrow and the tray icons chosen for it: `TAPP2 + slot`, like `TAPP`.
     pub const TAPP2: i32 = -2000;
 }
@@ -226,6 +230,14 @@ pub struct AlarmPill {
     pub text: String,
 }
 
+/// The weather chip on the bar: the current temperature and the WMO code, whose sky is drawn by hand in the painter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WeatherView {
+    pub temp: i32,
+    pub code: i32,
+    pub night: bool,
+}
+
 /// Everything the bar shows.
 #[derive(Clone, Debug)]
 pub struct View {
@@ -282,6 +294,10 @@ pub struct View {
     pub chevron: bool,
     /// Which of `tray` are blinking (a lighter bar's: the icon flickers on a glow); shorter than `tray` = the rest are not.
     pub blink: Vec<bool>,
+    /// The weather chip before the clock (the main bar only; `None`: no forecast yet).
+    pub weather: Option<WeatherView>,
+    /// The wireless devices' charge chips before the clock (the main bar only, at most three).
+    pub wireless: Vec<crate::wireless::Dev>,
 }
 
 /// The pointer and the panels that are open.
@@ -333,6 +349,10 @@ pub enum Kind {
     Rec,
     /// The alarms pill (`alpill`).
     Alarm,
+    /// The weather chip: a small sky and the temperature.
+    Weather,
+    /// The wireless devices' charge: a glyph and the percentage for each device.
+    Wireless,
     Clock,
     /// The sliver at the far end (show the desktop): a glow from the edge and a pill; hovering it peeks at the desktop.
     ShowDesk,
@@ -378,6 +398,27 @@ const FONT_REC: Font = Font::new(12.0, 600).tabular();
 const FONT_PILL: Font = Font::new(12.5, 600).tabular();
 const FONT_LANG_V: Font = Font::new(11.0, 600).tracking(0.03);
 const FONT_STACK: Font = Font::new(15.0, 600).tracking(0.01).tabular();
+/// The text of the weather and wireless chips, and its smaller form on a vertical bar.
+const FONT_CHIP: Font = Font::new(12.0, 600).tabular();
+const FONT_CHIP_V: Font = Font::new(10.0, 600).tabular();
+
+/// The weather chip's width along a horizontal bar: 9 + 19 sky + 5 + temperature + 9.
+fn weather_w(g: &mut Gfx, w: &WeatherView) -> f32 {
+    let text = format!("{}°", w.temp);
+    9.0 + 19.0 + 5.0 + g.measure(&text, FONT_CHIP).ceil() + 9.0
+}
+
+/// The wireless chips' width along a horizontal bar: 8 + each (16 glyph + 4 + percentage) with 8 between + 8.
+fn wireless_w(g: &mut Gfx, list: &[crate::wireless::Dev]) -> f32 {
+    let mut w = 8.0;
+    for (i, d) in list.iter().take(3).enumerate() {
+        if i > 0 {
+            w += 8.0;
+        }
+        w += 16.0 + 4.0 + g.measure(&format!("{}%", d.pct.clamp(0, 100)), FONT_CHIP).ceil();
+    }
+    w + 8.0
+}
 
 /// A box of a flex row (or column): its length along the bar, across it, and the margins before and after.
 struct Cell {
@@ -522,6 +563,23 @@ fn groups(g: &mut Gfx, v: &View, sh: &Shape, app_main: Option<f32>, clock_extra:
         let w = 9.0 + 8.0 + 7.0 + g.measure(t, FONT_REC) + 10.0;
         let mut cell = if vert { Cell::btn(Kind::Rec, REC_I, 0, 30.0, bw) } else { Cell::btn(Kind::Rec, REC_I, 0, w, 30.0) };
         cell.ma = 6.0;
+        right.push(cell);
+    }
+    // the weather chip and the wireless devices' charge before the clock (the main bar's alone)
+    if v.full && let Some(w) = &v.weather {
+        let w_dip = if vert { 32.0 } else { weather_w(g, w) };
+        let mut cell = if vert { Cell::btn(Kind::Weather, WEATHER_I, 0, 32.0, bw - 4.0) } else { Cell::btn(Kind::Weather, WEATHER_I, 0, w_dip, 32.0) };
+        cell.ma = 4.0;
+        right.push(cell);
+    }
+    if v.full && !v.wireless.is_empty() {
+        let list = &v.wireless[..v.wireless.len().min(3)];
+        let mut cell = if vert {
+            Cell::btn(Kind::Wireless, WIRELESS_I, 0, 22.0 * list.len() as f32 + 4.0, bw - 4.0)
+        } else {
+            Cell::btn(Kind::Wireless, WIRELESS_I, 0, wireless_w(g, list), 32.0)
+        };
+        cell.ma = 4.0;
         right.push(cell);
     }
     let (clock_w, clock_h) = if dock {

@@ -40,14 +40,15 @@ fn cloud(c: &mut Canvas<'_>, cx: f32, cy: f32, s: f32, col: Rgba) {
     c.fill(Rect::new(cx - 18.0 * s, cy + 1.0 * s, 36.0 * s, 10.0 * s), 5.0 * s, col);
 }
 
-/// The sky of a weather code in a square `size` DIPs around `(cx, cy)`.
-fn draw_sky(c: &mut Canvas<'_>, (cx, cy): (f32, f32), size: f32, sky: Sky, night: bool) {
+/// The sky of a weather code in a square `size` DIPs around `(cx, cy)`; `cut` is the background the night's crescent is cut
+/// from (the panel's tone, or the bar's colour on the bar chip).
+pub(crate) fn draw_sky(c: &mut Canvas<'_>, (cx, cy): (f32, f32), size: f32, sky: Sky, night: bool, cut: Rgba) {
     let s = size / 56.0;
     let sun = |c: &mut Canvas<'_>, x: f32, y: f32, r: f32| {
         if night {
-            // a crescent: the light disc and a shadow disc cut out of it by the panel's own tone
+            // a crescent: the light disc and a shadow disc cut out of it by the background tone
             c.circle(x, y, r, SUN);
-            c.circle(x + r * 0.42, y - r * 0.28, r * 0.86, Rgba::css(25, 26, 32, 1.0).mix(Rgba::css(244, 246, 250, 1.0), f32::from(winrust_common::style::light())));
+            c.circle(x + r * 0.42, y - r * 0.28, r * 0.86, cut);
         } else {
             for i in 0..8 {
                 let a = (i as f32 * 45.0).to_radians();
@@ -243,9 +244,10 @@ impl Content for WeatherPanel {
         c.icon(EXTERNAL, (ob.cx(), ob.cy()), 15.0, 2.0, T2, 0.0);
 
         let night = weather::night();
+        let panel_cut = Rgba::pair(0x191a20, 0xf4f6fa);
         match weather::value() {
             Some((temp, code)) => {
-                draw_sky(c, (PAD + 32.0, 74.0), 64.0, weather::sky(code, night), night);
+                draw_sky(c, (PAD + 32.0, 74.0), 64.0, weather::sky(code, night), night, panel_cut);
                 let big = format!("{temp}°");
                 let bf = Font::new(42.0, 600).tracking(-0.02).tabular();
                 let bw = c.measure(&big, bf);
@@ -277,7 +279,7 @@ impl Content for WeatherPanel {
             let inner = W - 2.0 * PAD;
             let col = inner / 5.0;
             for (i, d) in days.iter().take(5).enumerate() {
-                draw_day(c, f, PAD + col * i as f32, HEAD + 6.0, col, i, d, &today, accent);
+                draw_day(c, f, PAD + col * i as f32, HEAD + 6.0, col, i, d, &today, accent, panel_cut);
             }
         }
 
@@ -352,7 +354,7 @@ impl Content for WeatherPanel {
 }
 
 /// One column of the forecast: the day, its sky, the high and the low.
-fn draw_day(c: &mut Canvas<'_>, f: &mut Frame<'_>, x: f32, y: f32, col: f32, i: usize, d: &Day, today: &str, accent: Rgba) {
+fn draw_day(c: &mut Canvas<'_>, f: &mut Frame<'_>, x: f32, y: f32, col: f32, i: usize, d: &Day, today: &str, accent: Rgba, cut: Rgba) {
     let card = Rect::new(x + 3.0, y, col - 6.0, 106.0);
     let first = i == 0 || d.date == today;
     let hover = f.hover(100 + i as i32, 180, EASE);
@@ -362,7 +364,7 @@ fn draw_day(c: &mut Canvas<'_>, f: &mut Frame<'_>, x: f32, y: f32, col: f32, i: 
     }
     let label = weather::day_label(&d.date, today);
     c.text_fit(&label, Rect::new(card.x, card.y + 9.0, card.w, 16.0), Font::new(12.0, 600), if first { T1 } else { T2 }, Align::Center);
-    draw_sky(c, (card.cx(), card.y + 46.0), 32.0, weather::sky(d.code, false), false);
+    draw_sky(c, (card.cx(), card.y + 46.0), 32.0, weather::sky(d.code, false), false, cut);
     c.text(&format!("{}°", d.max), Rect::new(card.x, card.y + 66.0, card.w, 18.0), Font::new(13.0, 600).tabular(), T1, Align::Center);
     c.text(&format!("{}°", d.min), Rect::new(card.x, card.y + 84.0, card.w, 16.0), Font::new(11.5, 400).tabular(), T3, Align::Center);
 }

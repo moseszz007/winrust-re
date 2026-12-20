@@ -310,7 +310,46 @@ fn button(c: &mut Canvas<'_>, it: &Item, lay: &Layout, v: &View, live: &Live, m:
         Kind::Clock => clock(c, r, v, pal, dock, vert, (m, now)),
         Kind::Rec => rec_button(c, r, v, a, vert, now),
         Kind::Alarm => alarm_pill(c, r, v, (a, live.alarm), pal, vert, now),
+        Kind::Weather => weather_chip(c, r, v, pal, vert),
+        Kind::Wireless => wireless_chips(c, r, v, pal, vert),
         Kind::App | Kind::ShowDesk | Kind::Mon => {}
+    }
+}
+
+/// The weather chip: the sky drawn by hand (the same shapes as the weather panel) and the temperature.
+fn weather_chip(c: &mut Canvas<'_>, r: Rect, v: &View, pal: &Palette, vert: bool) {
+    let Some(w) = &v.weather else { return };
+    let sky = crate::weather::sky(w.code, w.night);
+    let text = format!("{}°", w.temp);
+    if vert {
+        crate::ui::weather_panel::draw_sky(c, (r.cx(), r.y + 11.0), 18.0, sky, w.night, pal.bg);
+        c.text(&text, Rect::new(r.x, r.y + 17.0, r.w, 13.0), FONT_CHIP_V, pal.text, Align::Center);
+    } else {
+        crate::ui::weather_panel::draw_sky(c, (r.x + 9.0 + 9.5, r.cy()), 20.0, sky, w.night, pal.bg);
+        c.text(&text, Rect::new(r.x + 9.0 + 19.0 + 5.0, r.y, r.w, r.h), FONT_CHIP, pal.text, Align::Start);
+    }
+}
+
+/// The wireless devices' charge: a glyph and the percentage for each device (green while charging).
+fn wireless_chips(c: &mut Canvas<'_>, r: Rect, v: &View, pal: &Palette, vert: bool) {
+    if vert {
+        for (i, d) in v.wireless.iter().take(3).enumerate() {
+            let top = r.y + 2.0 + 22.0 * i as f32;
+            c.icon(crate::ui::wireless_panel::glyph(d), (r.cx(), top + 6.5), 14.0, 1.7, if d.charging { GOOD } else { pal.text }, 0.0);
+            c.text(&format!("{}%", d.pct.clamp(0, 100)), Rect::new(r.x, top + 11.0, r.w, 11.0), FONT_CHIP_V, pal.dim, Align::Center);
+        }
+        return;
+    }
+    let mut x = r.x + 8.0;
+    for (i, d) in v.wireless.iter().take(3).enumerate() {
+        if i > 0 {
+            x += 8.0;
+        }
+        c.icon(crate::ui::wireless_panel::glyph(d), (x + 8.0, r.cy()), 16.0, 1.8, if d.charging { GOOD } else { pal.text }, 0.0);
+        x += 20.0;
+        let text = format!("{}%", d.pct.clamp(0, 100));
+        c.text(&text, Rect::new(x, r.y, r.w - (x - r.x), r.h), FONT_CHIP, pal.text, Align::Start);
+        x += c.measure(&text, FONT_CHIP).ceil();
     }
 }
 
