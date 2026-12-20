@@ -106,7 +106,11 @@ pub struct MixerPanel {
 impl MixerPanel {
     #[must_use]
     pub fn new(side: Side) -> Self {
-        Self::with_rows(side, audio::sessions())
+        // read the sessions, the output's name and the programs' icons before the first frame
+        let mut p = Self::with_rows(side, Vec::new());
+        p.reload();
+        p.size = (W, p.height());
+        p
     }
 
     fn with_rows(side: Side, rows: Vec<AppSession>) -> Self {
