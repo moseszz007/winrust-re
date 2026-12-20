@@ -136,12 +136,16 @@ pub(crate) fn autoupdate() -> Result<String, String> {
         }
     }
     // the bar (and its hotkeys) still run the exe a swap moved aside (`.old`, kept while it runs): each is started again from the
-    // new one through its own logon task (the user's session and run level); before, a new bar came only with the next sign-in
-    for name in ["topbar", "reshell"] {
+    // new one through its own logon task (the user's session and run level); before, a new bar came only with the next sign-in.
+    // reshell goes first and the bar waits for it: started in the same second the bar saw no working shell next to it and exited
+    for name in ["reshell", "topbar"] {
         let moved = fs::read_dir(bar_dir()).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().to_lowercase().starts_with(&format!("{name}.exe.old")));
         if moved && run("taskkill", &["/f", "/im", &format!("{name}.exe")]).is_ok() {
             let _ = crate::task::run(name);
             log(&format!("autoupdate: {name} was restarted on its new exe"));
+            if name == "reshell" {
+                std::thread::sleep(std::time::Duration::from_millis(2000));
+            }
         }
     }
     drop(one); // the respawned copy below takes it
