@@ -561,6 +561,32 @@ pub fn set_start_left(on: bool) {
     }
 }
 
+fn start_full_file() -> Option<PathBuf> {
+    crate::data_file("start-full.txt")
+}
+
+static START_FULL: AtomicU8 = AtomicU8::new(1);
+static START_FULL_AT: AtomicU64 = AtomicU64::new(0);
+
+/// Start opens over the whole screen under its veil (the design's launcher). Off: a compact panel above the Start button.
+/// On unless the file says 0. Re-read once a second.
+pub fn start_full() -> bool {
+    if now_ms().saturating_sub(START_FULL_AT.load(Relaxed)) > 1000 {
+        START_FULL.store(start_full_file().and_then(|f| std::fs::read_to_string(f).ok()).map_or(true, |s| s.trim() != "0") as u8, Relaxed);
+        START_FULL_AT.store(now_ms(), Relaxed);
+    }
+    START_FULL.load(Relaxed) == 1
+}
+
+pub fn set_start_full(on: bool) {
+    START_FULL.store(on as u8, Relaxed);
+    START_FULL_AT.store(now_ms(), Relaxed);
+    if let Some(f) = start_full_file() {
+        let _ = std::fs::create_dir_all(f.parent().unwrap());
+        let _ = std::fs::write(f, if on { "1" } else { "0" });
+    }
+}
+
 /// Which screen edge the topbar sits on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
@@ -1168,6 +1194,7 @@ pub fn reset_all() {
     set_autohide(AutoHide::Off);
     set_align_left(false);
     set_start_left(false);
+    set_start_full(true);
     set_alttab_per_monitor(false);
     FLAGS.iter().for_each(|f| f.reset());
     set_bar_on_all_displays(true);

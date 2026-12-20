@@ -100,7 +100,7 @@ fn every_setting_of_the_old_pages_is_on_a_page() {
     // and the page still fits a 900 px screen over its 54 px bar and the 12 px between them (16 more: the notes under the two
     // switches that a dock or a vertical bar greys out)
     assert!(h <= 900.0 - 54.0 - 12.0 + 16.0, "{h}");
-    assert_eq!(on(Page::Buttons), (BEHAVIOR + 12..BEHAVIOR + 18).chain([APP_ICON, FIT]).collect::<Vec<_>>()); // the buttons, then the app icons' size and the bar's length
+    assert_eq!(on(Page::Buttons), (BEHAVIOR + 12..BEHAVIOR + 18).chain([BEHAVIOR + 20, APP_ICON, FIT]).collect::<Vec<_>>()); // the buttons, full-screen Start, then the app icons' size and the bar's length
     assert_eq!(on(Page::Widgets)[..8], [ISLAND, ISLAND_SHAPE, ISLAND_FOLD, ISLAND_MAX, ISLAND_KEEP, BEHAVIOR + 8, BEHAVIOR + 9, NET]); // the island; processor, memory, network; then the graph and the other monitors' tray
     assert_eq!((on(Page::Widgets).len(), on(Page::Widgets)[9]), (10, BEHAVIOR + 11));
     assert_eq!(on(Page::Windows), [BEHAVIOR + 4, TILE, BEHAVIOR + 3, BEHAVIOR + 5, MARK, DISCORD, ATT_DOT, BEHAVIOR + 6, BEHAVIOR + 18, BEHAVIOR + 19, ANIM]); // + 18: never combine, + 19: End process

@@ -9,6 +9,10 @@ impl Content for StartPanel {
     /// The veil: `rgba(5,7,12,.56)` over the screen blurred 32 and saturated 1.25 (denser on the light style: `--veilA`). The
     /// cards on it have no glass of their own: what is under them is blurred already.
     fn look(&self) -> Look {
+        if !self.full {
+            // the compact panel: the same dense glass as the weather, mixer and quick settings panels
+            return Look::dense(22.0, Shadow { dy: 30.0, blur: 80.0, color: Rgba::css(4, 6, 20, 0.65) });
+        }
         Look {
             radius: 0.0,
             tint: Rgba::css(5, 7, 12, if style::light() { 0.84 } else { 0.56 }),
@@ -24,10 +28,13 @@ impl Content for StartPanel {
 
     /// The whole screen: the bar stays above it (and takes its own clicks), the launcher keeps to the rest.
     fn place(&self) -> Place {
-        Place { along: Along::Fill, gap: 0.0 }
+        if self.full { Place { along: Along::Fill, gap: 0.0 } } else { Place { along: Along::Center, gap: 12.0 } }
     }
 
     fn fit(&mut self, screen: (f32, f32)) {
+        if !self.full {
+            return;
+        }
         self.screen = screen;
         self.relay();
         self.fill();
@@ -40,7 +47,7 @@ impl Content for StartPanel {
 
     /// `veilIn`: the veil fades in over .2 s; what stands on it zooms in by itself (see `draw`).
     fn entry(&self) -> Entry {
-        Entry { from: Pose { opacity: 0.0, dx: 0.0, dy: 0.0, k: 1.0, clip: None }, dur: 200, ease: EASE, origin: Origin::Frac(0.5, 0.5) }
+        Entry { from: Pose { opacity: 0.0, dx: 0.0, dy: 0.0, k: 1.0, clip: None }, dur: 200, ease: EASE, origin: if self.full { Origin::Frac(0.5, 0.5) } else { Origin::Button } }
     }
 
     /// `zoomOut`: gone in .16 s.

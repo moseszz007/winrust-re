@@ -120,8 +120,8 @@ const SIDE: i32 = 600;
 const SIZE: i32 = 610;
 const APPEARANCE: i32 = 670; // + 0 light, 1 dark, 2 auto
 const BEHAVIOR: i32 = 620; // + a switch of `toggle`, below SWITCHES
-const SWITCHES: i32 = 20;
-const SHOW_ALL: i32 = 640;
+const SWITCHES: i32 = 21;
+const SHOW_ALL: i32 = 641; // 640 is the last switch of `BEHAVIOR` (620 + 20: full-screen Start)
 const APPS_ON: i32 = 650; // + 0 all bars, 1 where the window is
 const OTHER_BARS: i32 = 660; // + 0 like Windows 11, 1 the same as the main bar
 const APP_ICON: i32 = 680; // + the place in `style::APP_ICON_SIZES`
@@ -1039,6 +1039,12 @@ impl SettingsPanel {
                 sw(BEHAVIOR + 15, t!("Язык ввода", "Input language", ja: "入力言語", pt: "Idioma de entrada", zh: "输入语言"), "", style::SHOW_INPUT_LANGUAGE.get()),
                 sw(BEHAVIOR + 16, t!("Перезагрузка", "Restart", ja: "再起動", pt: "Reiniciar", zh: "重启"), "", style::SHOW_RESTART.get()),
                 sw(BEHAVIOR + 17, t!("Выключение", "Shutdown", ja: "シャットダウン", pt: "Desligar", zh: "关机"), "", style::SHOW_SHUTDOWN.get()),
+                sw(
+                    BEHAVIOR + 20,
+                    t!("Пуск на весь экран", "Full-screen Start", ja: "スタートを全画面で開く", pt: "Iniciar em tela cheia", zh: "全屏打开开始菜单"),
+                    t!("Выключите, чтобы «Пуск» открывался компактной панелью над кнопкой", "Turn off to open Start as a compact panel above its button", ja: "オフにするとスタートをボタンの上にコンパクトなパネルで表示します", pt: "Desative para abrir o Iniciar em um painel compacto acima do botão", zh: "关闭后，开始菜单将以紧凑面板形式显示在按钮上方"),
+                    style::start_full(),
+                ),
             ] }, Grp { title: "", rows: vec![R::Seg {
                 // here and not beside Size: the layout page is as tall as a 900 px screen lets it be
                 base: APP_ICON,
@@ -1697,6 +1703,15 @@ impl SettingsPanel {
             19 => {
                 style::SHOW_KILL.set(!style::SHOW_KILL.get());
                 return self.relook(cx);
+            }
+            20 => {
+                let on = !style::start_full();
+                style::set_start_full(on);
+                if on {
+                    t!("Пуск открывается на весь экран", "Start opens full screen", ja: "スタートを全画面で開きます", pt: "O Iniciar abre em tela cheia", zh: "开始菜单全屏打开")
+                } else {
+                    t!("Пуск открывается компактной панелью", "Start opens as a compact panel", ja: "スタートをコンパクトなパネルで開きます", pt: "O Iniciar abre em um painel compacto", zh: "开始菜单以紧凑面板打开")
+                }
             }
             _ => {
                 let on = !crate::stick();

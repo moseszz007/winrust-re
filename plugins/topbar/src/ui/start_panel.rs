@@ -39,6 +39,8 @@ mod states;
 mod views;
 use layout::Lay;
 
+/// The compact Start panel (not the full-screen veil): 760 wide, six columns, two rows of apps and the shelf.
+pub const COMPACT: (f32, f32) = (760.0, 640.0);
 // the design's measures
 const CELL: f32 = 112.0;
 const TILE: f32 = 56.0;
@@ -379,6 +381,8 @@ pub struct StartPanel {
     screen: (f32, f32),
     side: Side,
     bar: f32,
+    /// The whole-screen veil layout; false: the compact panel above the Start button (the "Full-screen Start" switch).
+    full: bool,
     lay: Lay,
     /// The chips of "All apps" and the tabs in the row's own coordinates (before the scroll), and the "+" chip.
     chips: Vec<Rect>,
@@ -534,7 +538,9 @@ impl StartPanel {
     /// The launcher over the data given (see [`Data::apps`]).
     #[must_use]
     pub fn with_data(data: Data, side: Side, bar: f32) -> Self {
-        let screen = (1440.0, 900.0);
+        // the made-up machine of the previews and the tests is always the full-screen design; the real Start follows the switch
+        let full = data.apps.is_some() || style::start_full();
+        let screen = if full { (1440.0, 900.0) } else { COMPACT };
         let mut p = Self {
             tabs: data.tabs,
             fixed: data.apps.is_some(),
@@ -587,7 +593,8 @@ impl StartPanel {
             screen,
             side,
             bar,
-            lay: Lay::new(screen, side, bar, true),
+            full,
+            lay: Lay::new(screen, if full { side } else { Side::Bottom }, if full { bar } else { 0.0 }, full),
             chips: Vec::new(),
             add_chip: Rect::new(0.0, 0.0, 0.0, 0.0),
             chips_w: 0.0,
@@ -648,8 +655,21 @@ impl StartPanel {
     }
 
     fn relay(&mut self) {
-        self.lay = Lay::new(self.screen, self.side, self.bar, !self.desks.is_empty());
+        self.lay = if self.full { Lay::new(self.screen, self.side, self.bar, !self.desks.is_empty()) } else { Lay::new(COMPACT, Side::Bottom, 0.0, false) };
         self.lay_chips();
+    }
+
+    /// The compact Start panel instead of the full-screen veil (for the renderer's windowed state and the tests).
+    #[must_use]
+    pub fn windowed(mut self) -> Self {
+        self.full = false;
+        self.screen = COMPACT;
+        self.relay();
+        self.fill();
+        if self.searching() {
+            self.refound();
+        }
+        self
     }
 
     /// Takes the app list from the machine (unless the data is fixed) and lays the grid out again.
