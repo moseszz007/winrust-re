@@ -278,7 +278,17 @@ impl StartPanel {
                 v.push(MenuRow::Item { icon: G_TRASH, label: t!("Удалить вкладку", "Delete tab", ja: "タブを削除", pt: "Excluir aba", zh: "删除标签页").to_string(), act: Act::DeleteTab(*t), danger: true, on: false, hint: "" });
                 v
             }
-            MenuOf::Tabs => vec![item(PLUS, t!("Новая вкладка", "New tab", ja: "新しいタブ", pt: "Nova aba", zh: "新建标签页"), Act::NewTab)],
+            MenuOf::Tabs => {
+                let mut v = vec![item(PLUS, t!("Новая вкладка", "New tab", ja: "新しいタブ", pt: "Nova aba", zh: "新建标签页"), Act::NewTab)];
+                // automatic categories the user deleted can be brought back
+                for slug in &self.tabs.hidden_cats {
+                    if let Some(c) = crate::categories::from_slug(slug) {
+                        let label = tf!("Вернуть категорию «{}»", "Restore category “{}”", ja: "カテゴリ「{}」を戻す", pt: "Restaurar categoria “{}”", zh: "恢复分类“{}”", c.title());
+                        v.push(item(G_TAG, &label, Act::ShowCat(slug.clone())));
+                    }
+                }
+                v
+            }
             MenuOf::Desk(i) => {
                 let mut v = vec![item(G_PICTURE, super::taskview::choose_label(), Act::DeskWall(*i))];
                 if self.desks.get(*i).is_some_and(|d| d.own_wall) {
@@ -374,6 +384,10 @@ impl StartPanel {
             }
             Act::DeleteTab(t) => self.delete_tab(t),
             Act::NewTab => self.start_tab(None),
+            Act::ShowCat(slug) => {
+                self.tabs.restore_category(&slug);
+                self.update();
+            }
         }
     }
 

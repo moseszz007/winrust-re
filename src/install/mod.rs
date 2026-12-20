@@ -3,6 +3,7 @@
 use crate::*;
 mod disk_move;
 mod explorer;
+mod extras;
 mod journal;
 mod put;
 mod search;
@@ -12,7 +13,7 @@ mod taskmgr;
 mod terminal;
 mod tools;
 mod topbar;
-pub(crate) use {disk_move::*, explorer::*, journal::*, put::*, search::*, session::*, standin::*, taskmgr::*, terminal::*, tools::*, topbar::*};
+pub(crate) use {disk_move::*, explorer::*, extras::*, journal::*, put::*, search::*, session::*, standin::*, taskmgr::*, terminal::*, tools::*, topbar::*};
 
 pub(crate) fn out(prog: &str, args: &[&str]) -> Result<String, String> {
     // reg.exe: HKCU means the signed-in user's, not the elevated account's (see session.rs)

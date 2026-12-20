@@ -45,6 +45,8 @@ pub enum Shot {
     Diskmgmt,
     Debloat,
     Purge,
+    RustyFiles,
+    Argus,
 }
 
 /// Every picture's size in pixels: the design's card (518 × 322) twice over. The card keeps this shape and never shows a picture
@@ -89,6 +91,34 @@ static PURGE_CARD: ListCard = ListCard {
     glow: 0x3a2a1a,
 };
 
+static RUSTYFILES_CARD: ListCard = ListCard {
+    rows: [
+        ["Fast copy", "Быстрое копирование", "高速コピー", "Cópia rápida", "快速复制"],
+        ["Tabs", "Вкладки", "タブ", "Abas", "标签页"],
+        ["Search", "Поиск", "検索", "Pesquisa", "搜索"],
+        ["Preview", "Предпросмотр", "プレビュー", "Visualização", "预览"],
+        ["Recycle Bin", "Корзина", "ごみ箱", "Lixeira", "回收站"],
+        ["Auto-update", "Автообновление", "自動更新", "Atualização automática", "自动更新"],
+    ],
+    value: ["MIT", "MIT", "MIT", "MIT", "MIT"],
+    ink: 0xff8a4c,
+    glow: 0x3a2418,
+};
+
+static ARGUS_CARD: ListCard = ListCard {
+    rows: [
+        ["Processes", "Процессы", "プロセス", "Processos", "进程"],
+        ["Performance", "Производительность", "パフォーマンス", "Desempenho", "性能"],
+        ["Startup apps", "Автозагрузка", "スタートアップ", "Inicialização", "启动项"],
+        ["Services", "Службы", "サービス", "Serviços", "服务"],
+        ["Speed profiles", "Профили скорости", "速度プロファイル", "Perfis de velocidade", "速度配置"],
+        ["Task Manager", "Диспетчер задач", "タスク マネージャー", "Gerenciador de Tarefas", "任务管理器"],
+    ],
+    value: ["AGPL", "AGPL", "AGPL", "AGPL", "AGPL"],
+    ink: 0x7dd3fc,
+    glow: 0x152a3a,
+};
+
 impl Shot {
     /// The picture, `PIC_W` × `PIC_H`, dark in both modes like the programs' own default; `None` for a drawn card.
     #[must_use]
@@ -111,7 +141,7 @@ impl Shot {
             Shot::Events => include_bytes!("../../assets/installer/events.png"),
             Shot::Devices => include_bytes!("../../assets/installer/devices.png"),
             Shot::Diskmgmt => include_bytes!("../../assets/installer/diskmgmt.png"),
-            Shot::Debloat | Shot::Purge => return None,
+            Shot::Debloat | Shot::Purge | Shot::RustyFiles | Shot::Argus => return None,
         })
     }
 
@@ -121,6 +151,8 @@ impl Shot {
         match self {
             Shot::Debloat => Some(&DEBLOAT_CARD),
             Shot::Purge => Some(&PURGE_CARD),
+            Shot::RustyFiles => Some(&RUSTYFILES_CARD),
+            Shot::Argus => Some(&ARGUS_CARD),
             _ => None,
         }
     }
@@ -168,7 +200,7 @@ pub const FOLDER_FRONT: &str = "M2.5 9.5A1.5 1.5 0 0 1 4 8h16a1.5 1.5 0 0 1 1.5 
 pub const PULSE_BOX: &str = "M6 3.5h12A3.5 3.5 0 0 1 21.5 7v10a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 17V7A3.5 3.5 0 0 1 6 3.5z";
 pub const PULSE_LINE: &str = "M5 13h3.2l2-5 3.4 9 2-4H19";
 
-pub static ROWS: [Row; 20] = [
+pub static ROWS: [Row; 22] = [
     Row {
         id: "topbar",
         name: "topbar",
@@ -450,6 +482,53 @@ pub static ROWS: [Row; 20] = [
         replaces: None,
         new: false,
         source: Source::Plugin("winrust-disk"),
+    },
+    // Third-party programs from their own authors, downloaded from their official releases and installed silently.
+    Row {
+        id: "rustyfiles",
+        name: "RustyFiles",
+        group: 1,
+        key: "",
+        title: "RustyFiles",
+        short: ["Fast file manager, downloaded from its official release", "Быстрый файловый менеджер, скачивается из официального релиза", "高速ファイル マネージャー。公式リリースからダウンロード", "Gerenciador de arquivos rapido, baixado da versao oficial", "快速文件管理器，从官方发布下载"],
+        long: [
+            "A separate open-source file manager (MIT). The installer downloads the official setup (~77 MB), checks its SHA-256 and runs it silently for the current user. WinRust then opens folders and Explorer in RustyFiles; it keeps updating itself.",
+            "Отдельный открытый файловый менеджер (MIT). Установщик скачивает официальную сборку (~77 МБ), проверяет SHA-256 и тихо ставит её для текущего пользователя. После этого WinRust открывает папки и Проводник в RustyFiles; программа сама обновляется.",
+            "独立したオープンソースのファイル マネージャー (MIT)。インストーラーが公式セットアップ (~77 MB) をダウンロードして SHA-256 を確認し、現在のユーザー向けにサイレント インストールします。その後 WinRust はフォルダーとエクスプローラーを RustyFiles で開きます。自動更新されます。",
+            "Um gerenciador de arquivos open-source separado (MIT). O instalador baixa a versao oficial (~77 MB), confere o SHA-256 e a instala em silencio para o usuario atual. Depois o WinRust abre pastas e o Explorador no RustyFiles; ele se atualiza sozinho.",
+            "独立的开源文件管理器（MIT）。安装程序下载官方安装包（约 77 MB），校验 SHA-256 并为当前用户静默安装。之后 WinRust 在 RustyFiles 中打开文件夹和资源管理器；它会自动更新。",
+        ],
+        icon: "M3.5 7.5V18h17V9h-9l-2-2h-6z",
+        tile: Tile::Folder,
+        shot: Shot::RustyFiles,
+        size_mb: 180.0,
+        ram: "~80 MB",
+        replaces: Some(["File Explorer", "Проводник", "エクスプローラー", "Explorador de Arquivos", "文件资源管理器"]),
+        new: true,
+        source: Source::Plugin("rustyfiles"),
+    },
+    Row {
+        id: "argus",
+        name: "Argus",
+        group: 1,
+        key: "",
+        title: "Argus",
+        short: ["Task manager, downloaded from its official release", "Диспетчер задач, скачивается из официального релиза", "タスク マネージャー。公式リリースからダウンロード", "Gerenciador de tarefas, baixado da versao oficial", "任务管理器，从官方发布下载"],
+        long: [
+            "A separate task manager (AGPL-3.0, its own program). The installer downloads the official x64 setup (~15 MB), checks its SHA-256 and runs it silently into Program Files. WinRust then opens Argus for Task Manager, Win+X and Ctrl+Shift+Esc; it keeps updating itself.",
+            "Отдельный диспетчер задач (AGPL-3.0, самостоятельная программа). Установщик скачивает официальную x64-сборку (~15 МБ), проверяет SHA-256 и тихо ставит её в Program Files. После этого WinRust открывает Argus как Диспетчер задач, из Win+X и по Ctrl+Shift+Esc; программа сама обновляется.",
+            "独立したタスク マネージャー (AGPL-3.0、別個のプログラム)。インストーラーが公式 x64 セットアップ (~15 MB) をダウンロードして SHA-256 を確認し、Program Files にサイレント インストールします。その後 WinRust はタスク マネージャー、Win+X、Ctrl+Shift+Esc で Argus を開きます。自動更新されます。",
+            "Um gerenciador de tarefas separado (AGPL-3.0, programa proprio). O instalador baixa a versao oficial x64 (~15 MB), confere o SHA-256 e a instala em silencio em Program Files. Depois o WinRust abre o Argus como Gerenciador de Tarefas, no Win+X e em Ctrl+Shift+Esc; ele se atualiza sozinho.",
+            "独立的任务管理器（AGPL-3.0，独立程序）。安装程序下载官方 x64 安装包（约 15 MB），校验 SHA-256 并静默安装到 Program Files。之后 WinRust 在任务管理器、Win+X 和 Ctrl+Shift+Esc 中打开 Argus；它会自动更新。",
+        ],
+        icon: "M3 12h4l2.5-6 4 12 2.5-6H21",
+        tile: Tile::Pulse,
+        shot: Shot::Argus,
+        size_mb: 60.0,
+        ram: "~50 MB",
+        replaces: Some(["Task Manager", "Диспетчер задач", "タスク マネージャー", "Gerenciador de Tarefas", "任务管理器"]),
+        new: true,
+        source: Source::Plugin("argus"),
     },
     // The Windows tools: each opens in place of Windows' own program (install/standin.rs), so none is on by default or in the safe set.
     Row {

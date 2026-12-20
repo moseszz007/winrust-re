@@ -239,6 +239,8 @@ enum Act {
     MoveTab(usize, isize),
     DeleteTab(usize),
     NewTab,
+    /// Brings back an automatic category tab the user had deleted.
+    ShowCat(String),
     DeskWall(usize),
     DeskMainWall(usize),
 }
@@ -683,6 +685,11 @@ impl StartPanel {
             self.base = base;
         }
         self.index = self.base.iter().enumerate().map(|(i, a)| (key_of(a).to_lowercase(), i)).collect();
+        if !self.fixed {
+            // the automatic category tabs follow the installed apps; manual tabs and edits stay as the user left them
+            let list: Vec<(String, String)> = self.base.iter().map(|a| (a.name.clone(), winrust_common::from_wide(&a.path))).collect();
+            self.tabs.sync_categories(&list);
+        }
         self.fill();
         if self.searching() {
             self.refound();

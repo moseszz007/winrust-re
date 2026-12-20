@@ -192,6 +192,20 @@ const PLUGINS: &[Plugin] = &[
         actions: (pu_install, pu_uninstall),
         bulk: false, // destructive and permanent: only on request, never as part of "install everything"
     },
+    Plugin {
+        name: "rustyfiles",
+        warn: Tr("RustyFiles (github.com/gelenmedya/rustyfiles, MIT) будет скачан из официального релиза (~77 МБ) и установлен для текущего пользователя; обновляется сам. WinRust откроет в нём папки и Проводник.", "RustyFiles (github.com/gelenmedya/rustyfiles, MIT) will be downloaded from its official release (~77 MB) and installed for the current user; it updates itself. WinRust will open folders and Explorer in it.", "RustyFiles (github.com/gelenmedya/rustyfiles、MIT) を公式リリースからダウンロードして (~77 MB) 現在のユーザーにインストールします。自動更新されます。WinRust はフォルダーとエクスプローラーを RustyFiles で開きます。", "RustyFiles (github.com/gelenmedya/rustyfiles, MIT) sera baixado da versao oficial (~77 MB) e instalado para o usuario atual; ele se atualiza sozinho. O WinRust abrira pastas e o Explorador nele.", "RustyFiles（github.com/gelenmedya/rustyfiles，MIT）将从官方发布下载（约 77 MB）并为当前用户安装；它会自动更新。WinRust 将在其中打开文件夹和资源管理器。"),
+        installed: rf_installed,
+        actions: (rf_install, rf_uninstall),
+        bulk: true,
+    },
+    Plugin {
+        name: "argus",
+        warn: Tr("Argus (github.com/Ray-lea/Argus, AGPL-3.0) — отдельная программа: будет скачана из официального релиза (~15 МБ) и установлена в Program Files; обновляется сама. После установки WinRust будет открывать её как Диспетчер задач.", "Argus (github.com/Ray-lea/Argus, AGPL-3.0) is a separate program: it will be downloaded from its official release (~15 MB) and installed to Program Files; it updates itself. Once installed, WinRust opens it as Task Manager.", "Argus (github.com/Ray-lea/Argus、AGPL-3.0) は別個のプログラムです: 公式リリースからダウンロードして (~15 MB) Program Files にインストールします。自動更新されます。インストール後、WinRust はタスク マネージャーとして Argus を開きます。", "Argus (github.com/Ray-lea/Argus, AGPL-3.0) e um programa separado: sera baixado da versao oficial (~15 MB) e instalado em Program Files; ele se atualiza sozinho. Depois de instalado, o WinRust o abre como Gerenciador de Tarefas.", "Argus（github.com/Ray-lea/Argus，AGPL-3.0）是独立程序：将从官方发布下载（约 15 MB）并安装到 Program Files；它会自动更新。安装后，WinRust 将把 Argus 作为任务管理器打开。"),
+        installed: argus_installed,
+        actions: (argus_install, argus_uninstall),
+        bulk: true,
+    },
 ];
 
 /// The installable plugins, in install order (topbar comes before rust-explorer, which needs it).

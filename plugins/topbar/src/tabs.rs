@@ -20,6 +20,8 @@
 
 use std::path::PathBuf;
 
+use crate::categories;
+
 /// The longest name of a tab or a folder, in characters (the design's `slice(0, 24)`).
 pub const NAME_MAX: usize = 24;
 
@@ -42,6 +44,9 @@ pub enum Item {
 pub struct Tab {
     pub name: String,
     pub items: Vec<Item>,
+    /// An automatic category tab: the slug of its category (`categories::Cat::slug`). Its apps are filled in from the app list
+    /// and the category rules; the user still renames, reorders, deletes it or edits which apps it shows like any other tab.
+    pub auto: Option<String>,
 }
 
 /// Which list a folder lives in: "All apps" or the user's tab number `n`.
@@ -65,6 +70,11 @@ pub struct Tabs {
     pub tabs: Vec<Tab>,
     /// The onboarding card was dismissed with "Got it".
     pub seen: bool,
+    /// Apps the user took out of an automatic category tab (`(slug, app path)`): the automatic fill respects that and does not
+    /// put them back.
+    pub skipped: Vec<(String, String)>,
+    /// Category slugs whose automatic tab the user deleted: not made again until restored (the "+" chip's menu).
+    pub hidden_cats: Vec<String>,
     /// Where every change is written; `None` keeps the tabs in memory only (the demo data, the tests).
     file: Option<PathBuf>,
 }
@@ -141,7 +151,27 @@ impl Tabs {
                 Some("tab") => {
                     let name = clean(fields.next().unwrap_or_default());
                     if !name.is_empty() {
-                        t.tabs.push(Tab { name, items: fields.filter_map(item).collect() });
+                        t.tabs.push(Tab { name, items: fields.filter_map(item).collect(), auto: None });
+                    }
+                }
+                Some("cat") => {
+                    let slug = fields.next().unwrap_or_default().trim().to_lowercase();
+                    let name = clean(fields.next().unwrap_or_default());
+                    if !name.is_empty() && !slug.is_empty() {
+                        t.tabs.push(Tab { name, items: fields.filter_map(item).collect(), auto: Some(slug) });
+                    }
+                }
+                Some("skip") => {
+                    let slug = fields.next().unwrap_or_default().trim().to_lowercase();
+                    let app = fields.next().unwrap_or_default();
+                    if !slug.is_empty() && !app.is_empty() {
+                        t.skipped.push((slug, app.to_string()));
+                    }
+                }
+                Some("nohide") => {
+                    let slug = fields.next().unwrap_or_default().trim().to_lowercase();
+                    if !slug.is_empty() && !t.hidden_cats.contains(&slug) {
+                        t.hidden_cats.push(slug);
                     }
                 }
                 _ => {}
@@ -167,9 +197,18 @@ impl Tabs {
             out.push('\n');
         }
         for t in &self.tabs {
-            out.push_str(&format!("tab\t{}", t.name));
+            match &t.auto {
+                Some(slug) => out.push_str(&format!("cat\t{slug}\t{}", t.name)),
+                None => out.push_str(&format!("tab\t{}", t.name)),
+            }
             t.items.iter().for_each(|it| out.push_str(&format!("\t{}", item(it))));
             out.push('\n');
+        }
+        for (slug, app) in &self.skipped {
+            out.push_str(&format!("skip\t{slug}\t{app}\n"));
+        }
+        for slug in &self.hidden_cats {
+            out.push_str(&format!("nohide\t{slug}\n"));
         }
         out
     }
@@ -199,7 +238,7 @@ impl Tabs {
         if name.is_empty() {
             return None;
         }
-        self.tabs.push(Tab { name, items: Vec::new() });
+        self.tabs.push(Tab { name, items: Vec::new(), auto: None });
         self.changed();
         Some(self.tabs.len() - 1)
     }
@@ -227,16 +266,88 @@ impl Tabs {
             return None;
         }
         let gone = self.tabs.remove(i);
+        // a deleted automatic category stays deleted until restored from the "+" chip's menu
+        if let Some(slug) = &gone.auto
+            && !self.hidden_cats.contains(slug)
+        {
+            self.hidden_cats.push(slug.clone());
+        }
         self.changed();
         Some(gone)
     }
 
     /// Undo of [`Tabs::delete_tab`]: the tab back where it was (at the end when the row has got shorter since).
     pub fn restore_tab(&mut self, i: usize, tab: Tab) -> usize {
+        if let Some(slug) = &tab.auto {
+            self.hidden_cats.retain(|s| s != slug);
+        }
         let at = i.min(self.tabs.len());
         self.tabs.insert(at, tab);
         self.changed();
         at
+    }
+
+    /// Brings a deleted automatic category back (the next [`Tabs::sync_categories`] fills it).
+    pub fn restore_category(&mut self, slug: &str) -> bool {
+        let before = self.hidden_cats.len();
+        self.hidden_cats.retain(|s| !s.eq_ignore_ascii_case(slug));
+        let changed = self.hidden_cats.len() != before;
+        if changed {
+            self.changed();
+        }
+        changed
+    }
+
+    /// The automatic category tabs: one per category that has apps, in the order of `categories::ALL`. New apps are added to
+    /// their category tab, apps that are gone are dropped, apps the user took out stay out ([`Tabs::skipped`]), and a category
+    /// the user deleted stays deleted ([`Tabs::hidden_cats`]). Names, order and the user's own folders and apps in the tabs stay
+    /// as the user left them. Returns true when the tabs changed.
+    pub fn sync_categories(&mut self, apps: &[(String, String)]) -> bool {
+        let mut changed = false;
+        let classified: Vec<usize> = apps.iter().map(|(name, path)| {
+            categories::ALL.iter().position(|c| *c == categories::of(name, path)).unwrap_or(categories::ALL.len() - 1)
+        }).collect();
+        for (ci, cat) in categories::ALL.iter().enumerate() {
+            let slug = cat.slug();
+            if self.hidden_cats.iter().any(|s| s.eq_ignore_ascii_case(slug)) {
+                continue;
+            }
+            let skipped = |app: &str| self.skipped.iter().any(|(s, a)| s.eq_ignore_ascii_case(slug) && same(a, app));
+            let want: Vec<&String> = apps.iter().enumerate().filter(|&(i, (_, path))| classified[i] == ci && !skipped(path)).map(|(_, (_, path))| path).collect();
+            let existing = self.tabs.iter().position(|t| t.auto.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(slug)));
+            match existing {
+                Some(ti) => {
+                    let tab = &mut self.tabs[ti];
+                    // apps that are gone from the machine leave the tab; installed apps the user added by hand stay
+                    let before = tab.items.len();
+                    let items = std::mem::take(&mut tab.items);
+                    let mut kept = Vec::with_capacity(items.len());
+                    for it in items {
+                        match it {
+                            Item::App(a) if !apps.iter().any(|(_, p)| same(p, &a)) => changed = true,
+                            other => kept.push(other),
+                        }
+                    }
+                    tab.items = kept;
+                    let _ = before;
+                    for app in want {
+                        if !holds(&tab.items, app) {
+                            tab.items.push(Item::App(app.clone()));
+                            changed = true;
+                        }
+                    }
+                }
+                None if !want.is_empty() => {
+                    self.tabs.push(Tab { name: cat.title().to_string(), items: want.into_iter().map(|a| Item::App(a.clone())).collect(), auto: Some(slug.to_string()) });
+                    changed = true;
+                }
+                None => {}
+            }
+        }
+        if changed {
+            self.changed();
+        }
+        changed
     }
 
     /// The tab shows the app, loose or in one of its folders.
@@ -254,17 +365,27 @@ impl Tabs {
     /// Adds an app at the end of a tab (a drop on its chip, a tick in the picker). False when it is there already.
     pub fn add_app(&mut self, i: usize, app: &str) -> bool {
         let Some(t) = self.tabs.get_mut(i).filter(|t| !holds(&t.items, app)) else { return false };
+        let auto = t.auto.clone();
         t.items.push(Item::App(app.to_string()));
+        if let Some(slug) = auto {
+            // added to an automatic category by hand: the automatic fill must keep it there
+            self.skipped.retain(|(s, a)| !(s.eq_ignore_ascii_case(&slug) && same(a, app)));
+        }
         self.changed();
         true
     }
 
     /// Takes an app out of a tab, wherever in it it was.
     pub fn remove_app(&mut self, i: usize, app: &str) {
-        if let Some(t) = self.tabs.get_mut(i) {
-            strip(&mut t.items, app);
-            self.changed();
+        let Some(t) = self.tabs.get_mut(i) else { return };
+        strip(&mut t.items, app);
+        if let Some(slug) = t.auto.clone()
+            && !self.skipped.iter().any(|(s, a)| s.eq_ignore_ascii_case(&slug) && same(a, app))
+        {
+            // taken out of an automatic category by hand: the automatic fill must not put it back
+            self.skipped.push((slug, app.to_string()));
         }
+        self.changed();
     }
 
     /// The picker's tick and the menu's "Show in tabs": in if it was out, out if it was in. True = it is in now.
@@ -438,8 +559,8 @@ mod tests {
 
     fn sample() -> Tabs {
         let mut t = Tabs::memory();
-        t.tabs.push(Tab { name: "Work".into(), items: vec![app("mail"), folder("Docs", &["word", "excel"]), app("notes")] });
-        t.tabs.push(Tab { name: "Games".into(), items: Vec::new() });
+        t.tabs.push(Tab { name: "Work".into(), items: vec![app("mail"), folder("Docs", &["word", "excel"]), app("notes")], auto: None });
+        t.tabs.push(Tab { name: "Games".into(), items: Vec::new(), auto: None });
         t
     }
 
@@ -455,7 +576,7 @@ mod tests {
         // a file from a later version, a broken line, an empty folder and a nameless tab do no harm
         let odd = Tabs::parse("future\tx\n\ntab\t\tapp\ntab\tA\tfolder:Empty\tone\nall\tloose\tfolder:F|x\n");
         assert!(!odd.seen);
-        assert_eq!(odd.tabs, vec![Tab { name: "A".into(), items: vec![app("one")] }]);
+        assert_eq!(odd.tabs, vec![Tab { name: "A".into(), items: vec![app("one")], auto: None }]);
         assert_eq!(odd.all, vec![folder("F", &["x"])], "All apps keeps folders only");
     }
 
@@ -494,7 +615,7 @@ mod tests {
         t.set_seen();
         let again = Tabs::at(file.clone());
         assert!(again.seen, "Got it is remembered");
-        assert_eq!(again.tabs, vec![Tab { name: "Work".into(), items: vec![app("mail"), app("notes")] }]);
+        assert_eq!(again.tabs, vec![Tab { name: "Work".into(), items: vec![app("mail"), app("notes")], auto: None }]);
         let _ = std::fs::remove_file(&file);
     }
 
@@ -579,5 +700,69 @@ mod tests {
         assert_eq!(t.merge(Place::Tab(0), Onto::Folder(2), "mail", ""), Some(1));
         t.unpack(Place::Tab(0), 1);
         assert_eq!(t.tabs[0].items, vec![app("excel"), app("word"), app("mail"), app("notes")]);
+    }
+}
+
+#[cfg(test)]
+mod category_tests {
+    use super::*;
+
+    fn apps() -> Vec<(String, String)> {
+        vec![
+            ("Google Chrome".into(), r"C:\sm\Google Chrome.lnk".into()),
+            ("Steam".into(), r"C:\sm\Steam.lnk".into()),
+            ("AIMP".into(), r"C:\sm\AIMP.lnk".into()),
+            ("Qwertyuiop".into(), r"C:\tools\qwertyuiop.exe".into()),
+        ]
+    }
+
+    fn auto_slugs(t: &Tabs) -> Vec<String> {
+        t.tabs.iter().filter_map(|x| x.auto.clone()).collect()
+    }
+
+    #[test]
+    fn automatic_categories_fill_themselves_from_the_app_list_in_order() {
+        let mut t = Tabs::memory();
+        let mut list = apps();
+        list.push(("Playnite".into(), r"C:\sm\Playnite.lnk".into()));
+        assert!(t.sync_categories(&list));
+        assert_eq!(auto_slugs(&t), ["internet", "media", "games", "other"]);
+        fn tab<'a>(t: &'a Tabs, slug: &str) -> &'a Tab {
+            t.tabs.iter().find(|x| x.auto.as_deref() == Some(slug)).unwrap()
+        }
+        assert_eq!(tab(&t, "internet").items, vec![Item::App(r"C:\sm\Google Chrome.lnk".into())]);
+        assert_eq!(tab(&t, "media").items, vec![Item::App(r"C:\sm\AIMP.lnk".into())]);
+        assert_eq!(tab(&t, "games").items.len(), 2);
+        assert_eq!(tab(&t, "other").items, vec![Item::App(r"C:\tools\qwertyuiop.exe".into())]);
+        // nothing new: no change
+        assert!(!t.sync_categories(&list));
+        // an app installed later joins its category tab, apps are kept where they were
+        list.push(("Telegram".into(), r"C:\sm\Telegram.lnk".into()));
+        assert!(t.sync_categories(&list));
+        assert_eq!(tab(&t, "internet").items.len(), 2);
+        // an app taken out by the user stays out; a tab deleted by the user is not made again
+        let gi = t.tabs.iter().position(|x| x.auto.as_deref() == Some("games")).unwrap();
+        let steam = t.tabs[gi].items.iter().find(|it| matches!(it, Item::App(a) if a.ends_with("Steam.lnk"))).cloned().unwrap();
+        let Item::App(steam_path) = steam else { unreachable!() };
+        t.remove_app(gi, &steam_path);
+        assert!(!t.sync_categories(&list), "the automatic fill respects the removal");
+        let gone = t.delete_tab(gi).unwrap();
+        assert!(t.hidden_cats.contains(&"games".to_string()));
+        list.push(("Another Game".into(), r"E:\Steam\steamapps\common\AnotherGame\game.exe".into()));
+        assert!(!t.sync_categories(&list), "the deleted category is not made again for a new game");
+        assert!(!auto_slugs(&t).contains(&"games".to_string()), "a deleted category stays deleted");
+        // the user can bring it back; the removed app stays skipped, a new one arrives
+        assert!(t.restore_category("games"));
+        assert!(t.sync_categories(&list));
+        let gi = t.tabs.iter().position(|x| x.auto.as_deref() == Some("games")).unwrap();
+        let games: Vec<&str> = t.tabs[gi].items.iter().filter_map(|it| if let Item::App(a) = it { Some(a.as_str()) } else { None }).collect();
+        assert!(games.iter().any(|a| a.ends_with("Playnite.lnk")) && games.iter().any(|a| a.ends_with(r"AnotherGame\game.exe")));
+        assert!(!games.iter().any(|a| a.ends_with("Steam.lnk")), "the skipped app is not put back");
+        // the category tabs, their skips and hidden list are written down and read back
+        let again = Tabs::parse(&t.text());
+        assert_eq!(again.tabs, t.tabs);
+        assert_eq!(again.skipped, t.skipped);
+        assert_eq!(again.hidden_cats, t.hidden_cats);
+        let _ = gone;
     }
 }

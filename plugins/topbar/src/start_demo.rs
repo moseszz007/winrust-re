@@ -180,7 +180,7 @@ fn tab(name: &str, apps: &[&str], folders: &[(usize, Item)]) -> Tab {
     for (at, f) in folders {
         items.insert((*at).min(items.len()), f.clone());
     }
-    Tab { name: name.to_string(), items }
+    Tab { name: name.to_string(), items, auto: None }
 }
 
 const UTILITIES: [&str; 6] = ["calc", "clock", "snip", "rec", "cpanel", "a11y"];

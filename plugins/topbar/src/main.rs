@@ -25,6 +25,7 @@ mod hist;
 mod emoji;
 mod fly;
 mod apps;
+mod categories; // automatic Start categories: the table of known programs and keywords
 mod uninstall;
 mod tabs;
 mod start_demo;
