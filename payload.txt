@@ -22,3 +22,12 @@ rust-settings.exe = target/release/rust-settings.exe
 rs-term.exe = target/release/rs-term.exe
 debloat.exe = target/release/debloat.exe
 purge.exe = target/release/purge.exe
+
+# PecoFence (DayuanJiang/PecoFence, Apache-2.0): fetched into payload\ by scripts\fetch-pecofence.ps1; @@ marks files already in payload\.
+pecofence.exe = @payload/pecofence.exe
+pecofence-shell.exe = @payload/pecofence-shell.exe
+pecofence-watchdog.exe = @payload/pecofence-watchdog.exe
+pecofence-cli.exe = @payload/pecofence-cli.exe
+WebView2Loader.dll = @payload/WebView2Loader.dll
+PecoFence-LICENSE.txt = @payload/PecoFence-LICENSE.txt
+PecoFence-THIRD-PARTY-LICENSES.txt = @payload/PecoFence-THIRD-PARTY-LICENSES.txt

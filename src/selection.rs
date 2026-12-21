@@ -46,11 +46,13 @@ pub(crate) fn express_pick(name: &str, bulk: bool, installed: bool) -> bool {
 
 /// The modules whose install step (src/install/) takes nothing over from Windows: no part of the shell, no hot key, no default program,
 /// no service. Each copies its files into Program Files and adds a Start menu shortcut; the two viewers also add themselves to "Open
-/// with", which leaves the default the user's. The others: rust-search disables the WSearch service and blocks SearchHost.exe,
-/// rtaskmgr-win32 is started in place of taskmgr.exe, topbar hides the taskbar and takes the desktop's hot keys, rust-explorer becomes
-/// the shell and changes services, debloat disables services and sets policies, purge removes apps for good.
+/// with", which leaves the default the user's. PecoFence (the desktop fences app from the payload, a folder in Program Files and a
+/// shortcut) is the same: it manages the desktop icons itself, nothing of Windows is replaced or disabled. The others: rust-search
+/// disables the WSearch service and blocks SearchHost.exe, rtaskmgr-win32 is started in place of taskmgr.exe, topbar hides the
+/// taskbar and takes the desktop's hot keys, rust-explorer becomes the shell and changes services, debloat disables services and
+/// sets policies, purge removes apps for good.
 pub(crate) fn replaces_nothing(name: &str) -> bool {
-    matches!(name, "winrust-disk" | "photoview" | "videoview" | "rust-settings" | "rs-term" | EXPLORER_APP)
+    matches!(name, "winrust-disk" | "photoview" | "videoview" | "rust-settings" | "rs-term" | "pecofence" | EXPLORER_APP)
 }
 
 /// The "Safe set" choice of the window: exactly the modules that replace nothing, and everything already installed stays (the choice
@@ -146,6 +148,13 @@ mod tests {
             assert!(!selected_by_default(t, false) && !express_pick(t, true, false) && !replaces_nothing(t) && !safe_pick(t, false), "{t}");
             assert!(selected_by_default(t, true) && safe_pick(t, true), "{t}: an installed one stays");
         }
+    }
+
+    #[test]
+    fn pecofence_comes_with_the_installer_by_default() {
+        assert!(selected_by_default("pecofence", false));
+        assert!(express_pick("pecofence", true, false));
+        assert!(safe_pick("pecofence", false));
     }
 
     #[test]

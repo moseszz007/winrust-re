@@ -206,6 +206,13 @@ const PLUGINS: &[Plugin] = &[
         actions: (argus_install, argus_uninstall),
         bulk: true,
     },
+    Plugin {
+        name: "pecofence",
+        warn: Tr("PecoFence (github.com/DayuanJiang/PecoFence, Apache-2.0) — программа-«заборы» для рабочего стола (в духе Stardock Fences): встроена в установщик и ставится в Program Files\\PecoFence с ярлыком «PecoFence». При первом запуске она скрывает значки рабочего стола Windows и раскладывает их по своим зонам; настройки — в %APPDATA%\\PecoFence, при удалении плагина сохраняются.", "PecoFence (github.com/DayuanJiang/PecoFence, Apache-2.0) is a desktop fences app (in the spirit of Stardock Fences): bundled into the installer and placed in Program Files\\PecoFence with a 'PecoFence' shortcut. On its first start it hides the Windows desktop icons and arranges them into its own zones; settings live in %APPDATA%\\PecoFence and are kept on uninstall.", "PecoFence (github.com/DayuanJiang/PecoFence、Apache-2.0) はデスクトップのフェンス アプリ (Stardock Fences 風) です: インストーラーに同梱され、Program Files\\PecoFence に「PecoFence」ショートカット付きで置かれます。初回起動時に Windows のデスクトップ アイコンを隠して独自のゾーンにまとめます。設定は %APPDATA%\\PecoFence にあり、アンインストールしても残ります。", "PecoFence (github.com/DayuanJiang/PecoFence, Apache-2.0) e um aplicativo de cercas na area de trabalho (no espirito do Stardock Fences): incluido no instalador e colocado em Program Files\\PecoFence com um atalho 'PecoFence'. Na primeira execucao ele oculta os icones da area de trabalho do Windows e os organiza em zonas proprias; as configuracoes ficam em %APPDATA%\\PecoFence e sao mantidas ao desinstalar.", "PecoFence（github.com/DayuanJiang/PecoFence，Apache-2.0）是一款桌面围栏应用（类似 Stardock Fences）：已内置于安装程序，安装到 Program Files\\PecoFence 并创建“PecoFence”快捷方式。首次启动时会隐藏 Windows 桌面图标并将其整理到自己的区域中；设置保存在 %APPDATA%\\PecoFence，卸载后仍会保留。"),
+        installed: || pc_dir().join("pecofence.exe").is_file(),
+        actions: (pc_install, pc_uninstall),
+        bulk: true,
+    },
 ];
 
 /// The installable plugins, in install order (topbar comes before rust-explorer, which needs it).

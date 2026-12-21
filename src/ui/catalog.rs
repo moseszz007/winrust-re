@@ -47,6 +47,7 @@ pub enum Shot {
     Purge,
     RustyFiles,
     Argus,
+    PecoFence,
 }
 
 /// Every picture's size in pixels: the design's card (518 × 322) twice over. The card keeps this shape and never shows a picture
@@ -119,6 +120,20 @@ static ARGUS_CARD: ListCard = ListCard {
     glow: 0x152a3a,
 };
 
+static PECOFENCE_CARD: ListCard = ListCard {
+    rows: [
+        ["Desktop zones", "Зоны рабочего стола", "デスクトップのゾーン", "Zonas da área de trabalho", "桌面区域"],
+        ["Auto-sorting icons", "Автосортировка значков", "アイコンの自動整理", "Ícones organizados sozinhos", "图标自动整理"],
+        ["Snap to grid", "Привязка к сетке", "グリッドにスナップ", "Encaixe na grade", "对齐网格"],
+        ["Profiles", "Профили", "プロファイル", "Perfis", "配置文件"],
+        ["Portable layout", "Свободная раскладка", "自由なレイアウト", "Layout livre", "自由布局"],
+        ["Apache-2.0", "Apache-2.0", "Apache-2.0", "Apache-2.0", "Apache-2.0"],
+    ],
+    value: ["Fences", "Заборы", "フェンス", "Cercas", "围栏"],
+    ink: 0xffb938,
+    glow: 0x3a2c12,
+};
+
 impl Shot {
     /// The picture, `PIC_W` × `PIC_H`, dark in both modes like the programs' own default; `None` for a drawn card.
     #[must_use]
@@ -141,7 +156,7 @@ impl Shot {
             Shot::Events => include_bytes!("../../assets/installer/events.png"),
             Shot::Devices => include_bytes!("../../assets/installer/devices.png"),
             Shot::Diskmgmt => include_bytes!("../../assets/installer/diskmgmt.png"),
-            Shot::Debloat | Shot::Purge | Shot::RustyFiles | Shot::Argus => return None,
+            Shot::Debloat | Shot::Purge | Shot::RustyFiles | Shot::Argus | Shot::PecoFence => return None,
         })
     }
 
@@ -153,6 +168,7 @@ impl Shot {
             Shot::Purge => Some(&PURGE_CARD),
             Shot::RustyFiles => Some(&RUSTYFILES_CARD),
             Shot::Argus => Some(&ARGUS_CARD),
+            Shot::PecoFence => Some(&PECOFENCE_CARD),
             _ => None,
         }
     }
@@ -200,7 +216,7 @@ pub const FOLDER_FRONT: &str = "M2.5 9.5A1.5 1.5 0 0 1 4 8h16a1.5 1.5 0 0 1 1.5 
 pub const PULSE_BOX: &str = "M6 3.5h12A3.5 3.5 0 0 1 21.5 7v10a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 17V7A3.5 3.5 0 0 1 6 3.5z";
 pub const PULSE_LINE: &str = "M5 13h3.2l2-5 3.4 9 2-4H19";
 
-pub static ROWS: [Row; 22] = [
+pub static ROWS: [Row; 23] = [
     Row {
         id: "topbar",
         name: "topbar",
@@ -529,6 +545,30 @@ pub static ROWS: [Row; 22] = [
         replaces: Some(["Task Manager", "Диспетчер задач", "タスク マネージャー", "Gerenciador de Tarefas", "任务管理器"]),
         new: true,
         source: Source::Plugin("argus"),
+    },
+    // PecoFence: bundled into the installer (fetched from its official release at build time), installed as a folder in Program Files.
+    Row {
+        id: "pecofence",
+        name: "PecoFence",
+        group: 1,
+        key: "",
+        title: "PecoFence",
+        short: ["Desktop fences: icons in tidy zones, bundled in the installer", "Заборы на рабочем столе: значки по аккуратным зонам, встроена в установщик", "デスクトップのフェンス: アイコンをゾーンに整理、インストーラーに同梱", "Cercas na área de trabalho: ícones em zonas organizadas, incluídas no instalador", "桌面围栏：把图标整理到整齐的区域中，已内置于安装程序"],
+        long: [
+            "Desktop fences (in the spirit of Stardock Fences): zones that hold shortcuts and files, automatic sorting, snap to grid and profiles. It comes inside WinRust.exe and is copied to Program Files\\PecoFence with a PecoFence shortcut. On its first start it hides the Windows desktop icons and arranges them into its own zones. Settings stay in %APPDATA%\\PecoFence.",
+            "Заборы на рабочем столе (в духе Stardock Fences): зоны со значками и файлами, автосортировка, привязка к сетке и профили. Встроена в WinRust.exe и копируется в Program Files\\PecoFence с ярлыком «PecoFence». При первом запуске скрывает значки рабочего стола Windows и раскладывает их по своим зонам. Настройки — в %APPDATA%\\PecoFence.",
+            "デスクトップのフェンス (Stardock Fences 風): ショートカットやファイルを入れるゾーン、自動並べ替え、グリッドへのスナップ、プロファイル。WinRust.exe に同梱され、Program Files\\PecoFence に PecoFence ショートカット付きでコピーされます。初回起動時に Windows のデスクトップ アイコンを隠し、独自のゾーンに整理します。設定は %APPDATA%\\PecoFence に保存されます。",
+            "Cercas na area de trabalho (no espirito do Stardock Fences): zonas com atalhos e arquivos, ordenacao automatica, encaixe na grade e perfis. Vem dentro do WinRust.exe e e copiado para Program Files\\PecoFence com um atalho PecoFence. Na primeira execucao oculta os icones da area de trabalho do Windows e os organiza em suas zonas. As configuracoes ficam em %APPDATA%\\PecoFence.",
+            "桌面围栏（类似 Stardock Fences）：用区域收纳快捷方式和文件，支持自动整理、对齐网格和配置文件。已内置于 WinRust.exe，安装时复制到 Program Files\\PecoFence 并创建 PecoFence 快捷方式。首次启动时会隐藏 Windows 桌面图标并将其整理到自己的区域中。设置保存在 %APPDATA%\\PecoFence。",
+        ],
+        icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
+        tile: Tile::Gradient(0xffb938, 0xb45309),
+        shot: Shot::PecoFence,
+        size_mb: 18.0,
+        ram: "~60 MB",
+        replaces: None,
+        new: true,
+        source: Source::Plugin("pecofence"),
     },
     // The Windows tools: each opens in place of Windows' own program (install/standin.rs), so none is on by default or in the safe set.
     Row {

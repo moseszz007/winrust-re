@@ -40,6 +40,9 @@ pub(crate) fn targets(name: &str) -> Vec<PathBuf> {
         "rust-explorer.exe" => vec![rx_dir().join(name), files_dir().join(FILES_EXE)], // and the copy that is the app alone
         "rs-shell.exe" => vec![rx_dir().join(name)],
         "winrust-disk.exe" | "photoview.exe" | "videoview.exe" | "rust-settings.exe" | "rs-term.exe" | "purge.exe" => vec![pf.join(name.trim_end_matches(".exe")).join(name)],
+        // PecoFence (install/fences.rs). WebView2Loader.dll is left out on purpose: a loaded DLL cannot be renamed, so the
+        // auto-updater would fail on a running PecoFence; it is replaced by `install pecofence` (pc_stop() closes the app) or a fresh install
+        "pecofence.exe" | "pecofence-shell.exe" | "pecofence-watchdog.exe" | "pecofence-cli.exe" | "PecoFence-LICENSE.txt" | "PecoFence-THIRD-PARTY-LICENSES.txt" => vec![pc_dir().join(name)],
         // the Windows tools and mmc's stand-in (install/standin.rs): each in a folder of its own name
         "rs-notepad.exe" | "rs-calc.exe" | "rs-events.exe" | "rs-devices.exe" | "rs-regedit.exe" | "rs-diskmgmt.exe" | "rs-mmc.exe" => vec![pf.join(name.trim_end_matches(".exe")).join(name)],
         _ => vec![],
@@ -371,6 +374,9 @@ mod tests {
     #[test]
     fn every_released_file_has_a_place_to_be_updated_in() {
         for (name, _) in PAYLOAD {
+            if name == "WebView2Loader.dll" {
+                continue; // a loaded DLL cannot be renamed by the updater: replaced by `install pecofence`
+            }
             assert!(!targets(name).is_empty(), "{name} is in payload.txt but the updater would never replace an installed copy");
         }
     }

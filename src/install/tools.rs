@@ -48,7 +48,7 @@ pub(crate) fn tool_install(exe: &str, dir: &Path, lnk: Option<&str>) -> Result<(
 }
 
 /// The Start menu shortcut `n` to `exe`; a failure is only a warning, the program itself is installed.
-fn start_shortcut(n: &str, exe: &Path) {
+pub(crate) fn start_shortcut(n: &str, exe: &Path) {
     soft(&tf!("ярлык «{n}» в меню Пуск не создан, поиск его не увидит", "Start menu shortcut '{n}' was not created, search will not find it", ja: "スタート メニューのショートカット '{n}' を作成できませんでした。検索で見つかりません", pt: "O atalho '{n}' do menu Iniciar não foi criado; a pesquisa não o encontrará", zh: "开始菜单快捷方式「{n}」未创建，搜索将找不到它"), shortcut(&start_lnk(n), exe, ""));
 }
 
